@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { CURRENT_SCHEMA_VERSION } = require('../../backend/db/migrations');
 
 async function addBookmark(page, name, url) {
     await page.locator('.header-action-btn.add-btn').first().click();
@@ -112,7 +113,7 @@ test('exports data and shows traceable release information', async ({ page }) =>
     await page.locator('.settings-tab[data-tab="about"]').click();
     await expect(page.locator('#aboutVersion')).toHaveText('版本 e2e');
     await expect(page.locator('#aboutBuildInfo')).toContainText('playwright');
-    await expect(page.locator('#aboutBuildInfo')).toContainText('SQLite schema v3');
+    await expect(page.locator('#aboutBuildInfo')).toContainText(`SQLite schema v${CURRENT_SCHEMA_VERSION}`);
 });
 
 test('batch organizes bookmarks and keeps offsite backup status available', async ({ page }) => {

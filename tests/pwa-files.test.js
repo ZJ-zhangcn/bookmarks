@@ -36,7 +36,7 @@ test('frontend registers service worker module', () => {
   assert.match(main, /registerServiceWorker\(\)/);
 
   const pwa = read('frontend/modules/pwa.js');
-  assert.match(pwa, /const\s+SERVICE_WORKER_VERSION\s*=\s*'v17'/);
+  assert.match(pwa, /const\s+SERVICE_WORKER_VERSION\s*=\s*'v\d+'/);
   assert.match(pwa, /navigator\.serviceWorker\.register\(`\/service-worker\.js\?\$\{SERVICE_WORKER_VERSION\}`\)/);
   assert.match(pwa, /发现新版本/);
   assert.match(pwa, /立即刷新/);

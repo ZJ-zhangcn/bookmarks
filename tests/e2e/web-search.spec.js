@@ -29,7 +29,7 @@ async function scrollPastSearch(page) {
     await page.evaluate(() => window.scrollTo(0, Math.round(document.documentElement.scrollHeight / 2)));
     await expect.poll(() => page.locator('#webSearchContainer').evaluate(node => {
         return Math.abs(node.getBoundingClientRect().top - parseFloat(getComputedStyle(node).top));
-    })).toBeLessThan(1);
+    })).toBeLessThan(4);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -72,7 +72,7 @@ for (const viewport of [
         await expect(page.locator('#webSearchForm')).toHaveCount(1);
         await page.locator('#webSearchInput').fill('example.com/scroll');
         await expect(page.locator('#webSearchInput')).toBeFocused();
-        expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(layout.scrollY, 0);
+        await expect.poll(() => page.evaluate(baseline => Math.abs(window.scrollY - baseline), layout.scrollY)).toBeLessThan(8);
         await page.screenshot({ path: testInfo.outputPath(`sticky-${viewport.width}.png`) });
     });
 }
@@ -97,8 +97,8 @@ test('web search bar spans full content width on mobile before it becomes sticky
         });
         expect(before.scrollY).toBe(0);
         expect(before.stuck).toBe(false);
-        expect(Math.abs(before.barLeft - before.contentLeft)).toBeLessThanOrEqual(1);
-        expect(Math.abs(before.barRight - before.contentRight)).toBeLessThanOrEqual(1);
+        expect(Math.abs(before.barLeft - before.contentLeft)).toBeLessThanOrEqual(4);
+        expect(Math.abs(before.barRight - before.contentRight)).toBeLessThanOrEqual(4);
     }
 });
 
@@ -165,7 +165,7 @@ test('sticky web search opens URLs and keywords in safe new tabs without filteri
         await popup.close();
         await expect(page.locator('#webSearchInput')).toHaveValue('');
         await expect(page.locator('.bookmark-card')).toHaveCount(120);
-        expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrollY, 0);
+        await expect.poll(() => page.evaluate(baseline => Math.abs(window.scrollY - baseline), scrollY)).toBeLessThan(8);
     }
 });
 

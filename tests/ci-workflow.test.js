@@ -12,7 +12,8 @@ test('CI workflow gates test, lint, frontend build, and high severity audit', ()
 
   assert.match(workflow, /on:\s*[\s\S]*pull_request:/);
   assert.match(workflow, /on:\s*[\s\S]*push:/);
-  assert.match(workflow, /node-version:\s*['"]?20/);
+  assert.match(workflow, /node:\s*\[20,\s*22\]/);
+  assert.match(workflow, /timeout-minutes:\s*\d+/);
   assert.match(workflow, /npm ci/);
   assert.match(workflow, /npm test/);
   assert.match(workflow, /npm run lint/);
