@@ -3,7 +3,7 @@ const { assertPublicFetchUrl } = require('../middleware/security');
 const jobs = new WeakMap();
 
 function initialState() {
-    return { state: 'idle', total: 0, completed: 0, healthy: 0, warning: 0, failed: 0, startedAt: null, finishedAt: null };
+    return { state: 'idle', total: 0, completed: 0, healthy: 0, warning: 0, failed: 0, queueIndex: 0, startedAt: null, finishedAt: null };
 }
 
 function getJob(db) {
@@ -12,7 +12,7 @@ function getJob(db) {
 }
 
 function publicJob(job) {
-    const { paused: _paused, queue: _queue, ...status } = job;
+    const { paused: _paused, queue: _queue, queueIndex: _queueIndex, ...status } = job;
     return status;
 }
 
@@ -61,11 +61,14 @@ async function persistResult(db, url, result) {
     return persistedState;
 }
 
-async function worker(db, queue, job, options) {
-    while (queue.length > 0) {
+async function worker(db, queue, job, options, cursor) {
+    // 共享游标 + 显式索引：多个 worker 不会同时取到同一项。
+    while (cursor.index < queue.length) {
         if (job.paused) return;
-        const bookmark = queue.shift();
+        const bookmark = queue[cursor.index++];
         const result = await (options.probe || probe)(bookmark.url);
+        // 在途探测完成时若已暂停，不再写库，避免暂停后状态继续变化。
+        if (job.paused) return;
         const state = await persistResult(db, bookmark.url, result);
         job.completed += 1;
         if (state === 'healthy') job.healthy += 1;
@@ -76,8 +79,8 @@ async function worker(db, queue, job, options) {
 
 async function run(db, options = {}) {
     const job = getJob(db);
-    if (job.paused && job.state === 'paused') return;
-    if (job.state === 'running') return;
+    if (job.paused) return;
+    if (['running', 'complete', 'paused'].includes(job.state)) return;
     let queue = job.queue;
     if (!queue.length) {
         const bookmarks = await db.queryAll(`
@@ -94,9 +97,11 @@ async function run(db, options = {}) {
         job.paused = false;
     }
     try {
-        await Promise.all(Array.from({ length: Math.min(3, queue.length || 1) }, () => worker(db, queue, job, options)));
+        const cursor = { index: Number(job.queueIndex) || 0 };
+        await Promise.all(Array.from({ length: Math.min(3, queue.length - cursor.index || 1) }, () => worker(db, queue, job, options, cursor)));
+        job.queueIndex = cursor.index;
         job.state = job.paused ? 'paused' : 'complete';
-        if (!job.paused) job.queue = [];
+        if (!job.paused) { job.queue = []; job.queueIndex = 0; }
     } catch (error) {
         job.state = 'error';
         job.error = error.message;

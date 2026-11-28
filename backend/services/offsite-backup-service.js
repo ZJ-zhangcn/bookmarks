@@ -55,38 +55,51 @@ async function run({ db, webdavService = webdav } = {}) {
         const fileName = `bookmarks-offsite-${new Date().toISOString().replace(/[:.]/g, '-')}.db`;
         const finalPath = remotePath(config.directory, fileName);
         const tempPath = `${finalPath}.uploading-${process.pid}`;
-        await webdavService.uploadBinary({ url: config.url, username: config.username, password: config.password, path: tempPath, data: bytes });
+        let retentionWarning = null;
         try {
-            await webdavService.move({ url: config.url, username: config.username, password: config.password, from: tempPath, to: finalPath });
-        } catch {
-            await webdavService.uploadBinary({ url: config.url, username: config.username, password: config.password, path: finalPath, data: bytes });
-            await webdavService.remove({ url: config.url, username: config.username, password: config.password, path: tempPath }).catch(() => {});
-        }
+            await webdavService.uploadBinary({ url: config.url, username: config.username, password: config.password, path: tempPath, data: bytes });
+            try {
+                await webdavService.move({ url: config.url, username: config.username, password: config.password, from: tempPath, to: finalPath });
+            } catch {
+                await webdavService.uploadBinary({ url: config.url, username: config.username, password: config.password, path: finalPath, data: bytes });
+            }
 
-        const verifyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bookmarks-offsite-verify-'));
-        try {
-            const downloaded = await webdavService.downloadBinary({ url: config.url, username: config.username, password: config.password, path: finalPath });
-            const verifyPath = path.join(verifyDir, fileName);
-            fs.writeFileSync(verifyPath, downloaded);
-            verifyBackup(verifyPath);
+            const verifyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bookmarks-offsite-verify-'));
+            try {
+                const downloaded = await webdavService.downloadBinary({ url: config.url, username: config.username, password: config.password, path: finalPath });
+                const verifyPath = path.join(verifyDir, fileName);
+                fs.writeFileSync(verifyPath, downloaded);
+                verifyBackup(verifyPath);
+            } finally {
+                fs.rmSync(verifyDir, { recursive: true, force: true });
+            }
+
+            // 列目录失败时不能当作“无旧备份”：跳过本次 retention 并标记警告。
+            let remoteFiles;
+            try {
+                remoteFiles = await webdavService.list({ url: config.url, username: config.username, password: config.password, path: config.directory });
+            } catch (listError) {
+                retentionWarning = `无法列出远端备份，本次未执行保留策略：${listError.message}`;
+            }
+            if (remoteFiles) {
+                const backupNames = remoteFiles
+                    .map(value => decodeURIComponent(String(value)).split('/').pop())
+                    .filter(value => /bookmarks-offsite-.*\.db$/.test(value))
+                    .sort().reverse();
+                for (const old of backupNames.slice(config.limit)) {
+                    await webdavService.remove({ url: config.url, username: config.username, password: config.password, path: remotePath(config.directory, old) }).catch(() => {});
+                }
+            }
         } finally {
-            fs.rmSync(verifyDir, { recursive: true, force: true });
-        }
-
-        const remoteFiles = await webdavService.list({ url: config.url, username: config.username, password: config.password, path: config.directory }).catch(() => []);
-        const backupNames = remoteFiles
-            .map(value => decodeURIComponent(String(value)).split('/').pop())
-            .filter(value => /bookmarks-offsite-.*\.db$/.test(value))
-            .sort().reverse();
-        for (const old of backupNames.slice(config.limit)) {
-            await webdavService.remove({ url: config.url, username: config.username, password: config.password, path: remotePath(config.directory, old) }).catch(() => {});
+            // 无论 MOVE/回退上传/校验是否成功，都清理临时文件。
+            await webdavService.remove({ url: config.url, username: config.username, password: config.password, path: tempPath }).catch(() => {});
         }
         status = {
             ...status,
             state: 'ok',
             lastSuccessAt: new Date().toISOString(),
             lastErrorAt: null,
-            lastError: null,
+            lastError: retentionWarning,
             fileName,
             size: bytes.length,
             sha256: crypto.createHash('sha256').update(bytes).digest('hex'),

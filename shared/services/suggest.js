@@ -18,9 +18,17 @@ async function getSuggestions(q, engine = 'baidu') {
     const apiUrl = apiFn(q);
 
     try {
-        const response = await fetch(apiUrl, {
-            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' }
-        });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        let response;
+        try {
+            response = await fetch(apiUrl, {
+                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+                signal: controller.signal
+            });
+        } finally {
+            clearTimeout(timer);
+        }
 
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);

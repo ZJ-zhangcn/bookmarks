@@ -107,9 +107,20 @@ module.exports = function(db, options = {}) {
     }));
 
     // POST /api/bookmarks/:id/visit
+    // 访问计数只做防刷限流，不影响正常点击（同一书签 10 秒内最多记一次）。
+    const visitRecent = new Map();
     router.post('/:id/visit', asyncHandler(async (req, res) => {
         const { id } = req.params;
         if (!id) throw new AppError('缺少书签 ID', 400);
+        const now = Date.now();
+        const last = visitRecent.get(id) || 0;
+        if (now - last < 10000) return res.json(success({ throttled: true }));
+        visitRecent.set(id, now);
+        if (visitRecent.size > 5000) {
+            for (const [key, value] of visitRecent) {
+                if (now - value > 60000) visitRecent.delete(key);
+            }
+        }
         const result = await bookmarksService.recordBookmarkVisit(db, id);
         if (result.bookmark) onVisitRecorded(id, result.bookmark);
         res.json(success(result.bookmark));

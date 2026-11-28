@@ -25,7 +25,7 @@ function hasExistingUserTables() {
 
 function migrationBackupLimit() {
     const parsed = Number.parseInt(process.env.DB_MIGRATION_BACKUP_LIMIT || '', 10);
-    return Number.isFinite(parsed) && parsed >= 1 ? parsed : DEFAULT_MIGRATION_BACKUP_LIMIT;
+    return Number.isFinite(parsed) && parsed >= 1 ? Math.min(parsed, 365) : DEFAULT_MIGRATION_BACKUP_LIMIT;
 }
 
 function migrationBackupFileName(fromVersion) {
@@ -33,14 +33,23 @@ function migrationBackupFileName(fromVersion) {
     return `bookmarks-v${fromVersion}-to-v${CURRENT_SCHEMA_VERSION}-${timestamp}.db`;
 }
 
+function migrationBackupSortTime(name, mtimeMs) {
+    const match = name.match(/(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)\.db$/);
+    if (!match) return mtimeMs;
+    const iso = match[1].replace(/-(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, 'T$1:$2:$3.$4Z');
+    const parsed = Date.parse(iso);
+    return Number.isFinite(parsed) ? parsed : mtimeMs;
+}
+
 function pruneMigrationBackups(backupDir) {
     const backupFiles = fs.readdirSync(backupDir)
         .filter(name => name.endsWith('.db'))
         .map(name => {
             const filePath = path.join(backupDir, name);
-            return { filePath, mtimeMs: fs.statSync(filePath).mtimeMs };
+            const mtimeMs = fs.statSync(filePath).mtimeMs;
+            return { filePath, sortTime: migrationBackupSortTime(name, mtimeMs) };
         })
-        .sort((a, b) => b.mtimeMs - a.mtimeMs);
+        .sort((a, b) => b.sortTime - a.sortTime);
 
     for (const backup of backupFiles.slice(migrationBackupLimit())) {
         fs.unlinkSync(backup.filePath);
