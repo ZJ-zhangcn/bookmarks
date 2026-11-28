@@ -169,6 +169,7 @@ async function clearRestoredData(conn) {
     await conn.execute('DELETE FROM icon_library');
     await conn.execute('DELETE FROM icon_discovery_cache');
     await conn.execute('DELETE FROM bookmark_trash');
+    await conn.execute('DELETE FROM bookmark_link_health');
     await conn.execute('DELETE FROM config WHERE key = ?', ['personalization']);
 }
 
@@ -279,14 +280,16 @@ async function importData(db, data, options = {}) {
         if (categories) {
             for (let i = 0; i < categories.length; i++) {
                 const c = categories[i];
+                const categoryType = c.type === 'todo' ? 'todo' : 'bookmark';
                 await conn.execute(
-                    `INSERT INTO categories (id, name, icon, sort_order)
-                     VALUES (?, ?, ?, ?)
+                    `INSERT INTO categories (id, name, icon, type, sort_order)
+                     VALUES (?, ?, ?, ?, ?)
                      ON CONFLICT(id) DO UPDATE SET
                        name = excluded.name,
                        icon = excluded.icon,
+                       type = excluded.type,
                        sort_order = excluded.sort_order`,
-                    [c.id, c.name, c.icon, c.sort_order ?? i]
+                    [c.id, c.name, c.icon, categoryType, c.sort_order ?? i]
                 );
             }
         }

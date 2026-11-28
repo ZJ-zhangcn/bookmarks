@@ -1,6 +1,7 @@
 // Bootstrap v2 端点优化 - Stale-While-Revalidate 缓存策略
 let bootstrapCache = { ts: 0, data: null };
 let isRevalidating = false;
+let inflightLoad = null;
 const CACHE_TTL = 300000; // 5分钟
 const STALE_TTL = 600000; // 10分钟（允许返回陈旧缓存的最大时间）
 
@@ -35,9 +36,12 @@ module.exports = function registerBootstrapV2(app, db) {
             return;
         }
 
-        // 缓存完全失效或不存在：同步加载
+        // 缓存完全失效或不存在：同步加载，并发请求共享同一个加载 Promise
         try {
-            const data = await loadBootstrapData(db, start);
+            if (!inflightLoad) {
+                inflightLoad = loadBootstrapData(db, start).finally(() => { inflightLoad = null; });
+            }
+            const data = await inflightLoad;
             res.setHeader('X-Cache', 'MISS');
             res.json(data);
         } catch (e) {

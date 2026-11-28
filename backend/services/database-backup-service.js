@@ -14,15 +14,29 @@ function timestampForFile(date) {
     return date.toISOString().replace(/[:.]/g, '-');
 }
 
+// 文件名中的时间戳优先于 mtime：mtime 可被 utimes 伪造，文件名由本服务生成。
+function parseBackupTimestamp(name) {
+    const match = name.match(/(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z)\.db$/);
+    if (!match) return null;
+    const iso = match[1].replace(/-(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/, 'T$1:$2:$3.$4Z');
+    const ms = Date.parse(iso);
+    return Number.isFinite(ms) ? ms : null;
+}
+
+function backupSortTime(name, mtimeMs) {
+    return parseBackupTimestamp(name) ?? mtimeMs;
+}
+
 function listBackupFiles(directory) {
     if (!fs.existsSync(directory)) return [];
     return fs.readdirSync(directory)
         .filter(name => name.endsWith('.db'))
         .map(name => {
             const filePath = path.join(directory, name);
-            return { name, filePath, mtimeMs: fs.statSync(filePath).mtimeMs };
+            const mtimeMs = fs.statSync(filePath).mtimeMs;
+            return { name, filePath, mtimeMs, sortTime: backupSortTime(name, mtimeMs) };
         })
-        .sort((a, b) => b.mtimeMs - a.mtimeMs);
+        .sort((a, b) => b.sortTime - a.sortTime);
 }
 
 function getLatestBackupInfo(databasePath) {
@@ -33,12 +47,12 @@ function getLatestBackupInfo(databasePath) {
         ['migration', 'migration-backups']
     ].flatMap(([type, directoryName]) => listBackupFiles(path.join(root, directoryName))
         .map(backup => ({ ...backup, type })));
-    const latest = candidates.sort((a, b) => b.mtimeMs - a.mtimeMs)[0];
+    const latest = candidates.sort((a, b) => b.sortTime - a.sortTime)[0];
     if (!latest) return null;
     return {
         type: latest.type,
         fileName: latest.name,
-        createdAt: new Date(latest.mtimeMs).toISOString(),
+        createdAt: new Date(latest.sortTime).toISOString(),
         size: fs.statSync(latest.filePath).size
     };
 }

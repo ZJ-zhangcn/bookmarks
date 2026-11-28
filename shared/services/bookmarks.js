@@ -395,10 +395,13 @@ async function batchUpdateBookmarks(db, { ids, action, payload = {} }) {
         ) : null;
         if (!category) throw new Error('目标分类不存在');
         await db.transaction(async conn => {
-            for (const row of rows) {
-                const maxOrder = await db.queryOne('SELECT MAX(sort_order) AS max_order FROM bookmarks WHERE category_id = ?', [categoryId]);
-                const nextOrder = (maxOrder?.max_order ?? -1) + 1;
+            // 循环外查一次最大序号，按原相对顺序追加到目标分类末尾。
+            const maxOrder = await db.queryOne('SELECT MAX(sort_order) AS max_order FROM bookmarks WHERE category_id = ?', [categoryId]);
+            let nextOrder = (maxOrder?.max_order ?? -1) + 1;
+            const orderedRows = [...rows].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+            for (const row of orderedRows) {
                 await conn.execute('UPDATE bookmarks SET category_id = ?, sort_order = ? WHERE id = ?', [categoryId, nextOrder, row.id]);
+                nextOrder += 1;
             }
         });
         return { action, processed: rows.length, skipped: skippedIds.length + duplicateCount, skippedIds, errors };

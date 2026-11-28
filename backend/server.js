@@ -51,7 +51,8 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.use((req, res, next) => {
     const isDataImport = req.path === '/api/data' || req.path === '/api/data/browser-import';
-    const limit = req.path.startsWith('/api/webdav') || isDataImport ? '10mb' : (req.path === '/api/ai' ? '64kb' : '2mb');
+    // 数据导入/WebDAV 同步可能包含 base64 图标，需要更大上限；与 shared/services/data.js 的校验阈值对齐。
+    const limit = req.path.startsWith('/api/webdav') || isDataImport ? '12mb' : (req.path === '/api/ai' ? '64kb' : '2mb');
     express.json({ limit })(req, res, next);
 });
 
