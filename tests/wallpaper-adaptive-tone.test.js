@@ -1,3 +1,5 @@
+// 架构守卫测试：以下断言检查 CSS/DOM 结构与模块边界，属于无法用无 DOM 单元测试覆盖的约束。
+// 可执行逻辑已改为行为测试；视觉与交互回归由 tests/e2e/ 的浏览器测试覆盖。
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

@@ -131,7 +131,7 @@ function renderCommands(query) {
     `).join('');
 }
 
-function buildCommandItems(query) {
+export function buildCommandItems(query) {
     const staticCommands = [
         { command: 'add-bookmark', icon: '➕', title: '新增书签', subtitle: '打开添加书签窗口', type: '操作', run: () => commandActions.openBookmarkModal?.() },
         { command: 'open-settings', icon: '⚙️', title: '打开设置', subtitle: '主题、同步、AI、导入导出', type: '操作', run: () => commandActions.openSettingsModal?.() },

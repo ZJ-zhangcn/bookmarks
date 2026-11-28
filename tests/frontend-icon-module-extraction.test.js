@@ -2,9 +2,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
 const read = relPath => fs.readFileSync(path.join(root, relPath), 'utf8');
+
+globalThis.window = { location: { origin: 'http://localhost' } };
+globalThis.document = { addEventListener() {} };
+
+const displayUrl = pathToFileURL(path.resolve(__dirname, '../frontend/modules/icon-display.js')).href;
+
+async function loadDisplay(testName) {
+    return import(`${displayUrl}?${testName}-${Date.now()}`);
+}
 
 test('frontend favicon module delegates API normalization to icon-client', () => {
     const favicon = read('frontend/modules/favicon.js');
@@ -29,16 +39,13 @@ test('frontend icon picker owns candidate rendering and render.js stays compatib
     assert.doesNotMatch(render, /function renderIconPreviewImage/);
 });
 
-test('frontend icon display owns saved-icon URL conversion and image HTML', () => {
-    const display = read('frontend/modules/icon-display.js');
-    const render = read('frontend/modules/render.js');
-    const api = read('frontend/modules/api.js');
+test('icon display converts stored icon data into safe display URLs', async () => {
+    const { toIconDisplayUrl, iconHorseLetterFallbackHtml } = await loadDisplay('icon-url');
 
-    assert.match(display, /export function toIconDisplayUrl/);
-    assert.match(display, /export function iconImageHtml/);
-    assert.match(display, /export function iconHorseLetterFallbackHtml/);
-    assert.match(display, /iconPolicy\.getIconSource\(data\) === 'icon-horse'/);
-    assert.match(display, /export function bindIconImageFallbacks/);
-    assert.match(render, /from '\.\/icon-display\.js'/);
-    assert.match(api, /from '\.\/icon-display\.js'/);
+    assert.equal(toIconDisplayUrl('data:image/png;base64,AAAA', 'base64'), 'data:image/png;base64,AAAA');
+    assert.equal(toIconDisplayUrl('https://example.com/icon.png', 'url'), 'https://example.com/icon.png');
+    assert.equal(toIconDisplayUrl('javascript:alert(1)', 'url'), '');
+    assert.match(iconHorseLetterFallbackHtml('https://icon.horse/icon/GitHub.com'), /G/);
+    assert.match(iconHorseLetterFallbackHtml(''), /A/);
 });
+
