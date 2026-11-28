@@ -1,4 +1,4 @@
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 4;
 
 const TABLE_SCHEMA_SQL = `
     CREATE TABLE IF NOT EXISTS categories (
@@ -112,6 +112,10 @@ const V3_REQUIRED_COLUMNS = {
     bookmark_link_health: ['url', 'state', 'status_code', 'consecutive_failures', 'error', 'checked_at']
 };
 
+const V4_REQUIRED_COLUMNS = {
+    auth_sessions: ['sid', 'username', 'iat', 'exp', 'idle', 'ver', 'created_at']
+};
+
 function quoteIdentifier(value) {
     return `"${String(value).replace(/"/g, '""')}"`;
 }
@@ -147,6 +151,10 @@ function ensureCurrentSchema(connection) {
     if (getSchemaVersion(connection) >= 3) {
         assertRequiredColumns(connection, V3_REQUIRED_COLUMNS);
         connection.exec('CREATE INDEX IF NOT EXISTS idx_bookmark_link_health_checked ON bookmark_link_health(checked_at DESC);');
+    }
+    if (getSchemaVersion(connection) >= 4) {
+        assertRequiredColumns(connection, V4_REQUIRED_COLUMNS);
+        connection.exec('CREATE INDEX IF NOT EXISTS idx_auth_sessions_exp ON auth_sessions(exp);');
     }
     connection.exec(INDEX_SCHEMA_SQL);
 }
@@ -189,6 +197,24 @@ const MIGRATIONS = [
                 );
             `);
             connection.exec('CREATE INDEX IF NOT EXISTS idx_bookmark_link_health_checked ON bookmark_link_health(checked_at DESC);');
+        }
+    },
+    {
+        version: 4,
+        name: 'add_auth_sessions',
+        up(connection) {
+            connection.exec(`
+                CREATE TABLE IF NOT EXISTS auth_sessions (
+                    sid TEXT PRIMARY KEY,
+                    username TEXT NOT NULL,
+                    iat INTEGER NOT NULL,
+                    exp INTEGER NOT NULL,
+                    idle INTEGER NOT NULL,
+                    ver INTEGER NOT NULL DEFAULT 1,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+            `);
+            connection.exec('CREATE INDEX IF NOT EXISTS idx_auth_sessions_exp ON auth_sessions(exp);');
         }
     }
 ];

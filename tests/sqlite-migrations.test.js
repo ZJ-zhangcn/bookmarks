@@ -31,7 +31,7 @@ test('empty SQLite database migrates to the current schema version', () => {
 
         assert.equal(result.fromVersion, 0);
         assert.equal(result.toVersion, CURRENT_SCHEMA_VERSION);
-        assert.deepEqual(result.applied.map(item => item.version), [1, 2, 3]);
+        assert.deepEqual(result.applied.map(item => item.version), [1, 2, 3, 4]);
         assert.equal(getSchemaVersion(connection), CURRENT_SCHEMA_VERSION);
 
         for (const [tableName, expectedColumns] of Object.entries(REQUIRED_COLUMNS)) {
@@ -86,7 +86,7 @@ test('version two database upgrades to link health schema without changing bookm
         connection.pragma('user_version = 2');
 
         const result = migrateDatabase(connection);
-        assert.deepEqual(result.applied.map(item => item.version), [3]);
+        assert.deepEqual(result.applied.map(item => item.version), [3, 4]);
         assert.equal(connection.prepare('SELECT name FROM bookmarks WHERE id = ?').get('bm-v2').name, '现有书签');
         assert.deepEqual(
             connection.prepare('PRAGMA table_info("bookmark_link_health")').all().map(row => row.name),
