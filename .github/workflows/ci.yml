@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [main]
 
+# 同一分支的发布串行执行，避免并发 push 算出相同的版本号。
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -52,9 +57,49 @@ jobs:
         if: matrix.node == 22
         run: npm run audit:high
 
-  publish-image:
+  version:
     needs: validate
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      major_minor: ${{ steps.next.outputs.major_minor }}
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - name: Checkout with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute next patch version and create tag
+        id: next
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # 取已有 vX.Y.Z tag 的最大版本号，patch +1。手动打的 minor/major tag 会自动成为新基线。
+          latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//' | sort -V | tail -n 1)
+          if [[ -z "$latest" ]]; then
+            latest="0.0.0"
+          fi
+          IFS='.' read -r major minor patch <<< "$latest"
+          next="v${major}.${minor}.$((patch + 1))"
+          if git rev-parse -q --verify "refs/tags/$next" >/dev/null; then
+            echo "Tag $next already exists, skipping creation"
+          else
+            git tag "$next"
+            git push origin "$next"
+          fi
+          echo "version=${next#v}" >> "$GITHUB_OUTPUT"
+          echo "major_minor=$(printf '%s' "${next#v}" | sed 's/\.[0-9]*$//')" >> "$GITHUB_OUTPUT"
+          echo "tag=$next" >> "$GITHUB_OUTPUT"
+
+  publish-image:
+    needs: [validate, version]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -66,6 +111,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.tag || github.sha }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -87,14 +134,15 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=ref,event=branch
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=${{ needs.version.outputs.version }}
+            type=raw,value=${{ needs.version.outputs.major_minor }}
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Prepare release metadata
         id: release
         run: |
-          echo app_version=$(git describe --tags --always --abbrev=7) >> "$GITHUB_OUTPUT"
+          version="${{ needs.version.outputs.version }}"
+          echo "app_version=$version" >> "$GITHUB_OUTPUT"
           echo "build_time=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_OUTPUT"
 
       - name: Build and push Docker image
