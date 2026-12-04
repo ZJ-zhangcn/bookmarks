@@ -19,6 +19,7 @@ import { apiRequest, runWithButton } from './api-client.js';
 import { toggleBatchSelection } from './batch.js';
 import { hideCategoryRecommendations, refreshAiUiVisibility } from './bookmark-ai.js';
 import { toggleBookmarkSorting } from './bookmark-sort.js';
+import { pushModal, popModal } from './modal-stack.js';
 
 export {
     toggleBookmarkSorting,
@@ -46,6 +47,7 @@ export function handleBookmarkClick(e) {
     const addBtn = e.target.closest('.header-action-btn.add-btn');
     const sortBtn = e.target.closest('.header-action-btn.sort-btn');
     const collapseBtn = e.target.closest('.collapse-btn');
+    const categoryHeader = e.target.closest('.category-header');
     const bookmarkCard = e.target.closest('.bookmark-card[data-id]');
 
     if (collapseBtn) { e.preventDefault(); e.stopPropagation(); toggleCategoryCollapse(collapseBtn.dataset.category); }
@@ -53,6 +55,14 @@ export function handleBookmarkClick(e) {
     else if (deleteBtn) { e.preventDefault(); e.stopPropagation(); deleteBookmark(deleteBtn.dataset.id); }
     else if (addBtn) { e.preventDefault(); openBookmarkModal(null, addBtn.dataset.category); }
     else if (sortBtn) { e.preventDefault(); toggleBookmarkSorting(sortBtn.dataset.category); }
+    else if (categoryHeader && !e.target.closest('button, a, input')) {
+        const headerCategoryId = categoryHeader.querySelector('.collapse-btn')?.dataset.category
+            || categoryHeader.closest('.category-section')?.dataset.categoryId;
+        if (headerCategoryId) {
+            e.preventDefault();
+            toggleCategoryCollapse(headerCategoryId);
+        }
+    }
     else if (bookmarkCard) { recordBookmarkVisit(bookmarkCard.dataset.id); }
 }
 
@@ -146,7 +156,7 @@ export function openBookmarkModal(bookmarkId = null, categoryId = null, prefill 
 
     hideCategoryRecommendations();
     DOM.bookmarkModal.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    pushModal('bookmarkModal', { element: DOM.bookmarkModal, close: closeBookmarkModal });
     refreshAiUiVisibility();
     if (DOM.bookmarkInputTags) {
         loadBookmarkAi(bookmarkId);
@@ -201,8 +211,8 @@ export async function saveBookmarkAi(bookmarkId) {
 }
 
 export function closeBookmarkModal() {
-    DOM.bookmarkModal.classList.remove('open');
-    document.body.style.overflow = '';
+    DOM.bookmarkModal?.classList?.remove('open');
+    popModal('bookmarkModal');
     state.setEditingBookmarkId(null);
 }
 

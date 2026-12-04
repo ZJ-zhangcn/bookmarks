@@ -4,6 +4,7 @@ import { apiRequest, runWithButton } from './api-client.js';
 import { loadData } from './api.js';
 import { renderAll, renderBookmarks } from './render.js';
 import { showToast, showConfirm } from './ux.js';
+import { escapeHtml, escapeHtmlAttribute } from './utils.js';
 
 function visibleBookmarks() {
     return state.bookmarks.filter(bookmark => state.currentCategory === 'all' || bookmark.category_id === state.currentCategory);
@@ -12,7 +13,7 @@ function visibleBookmarks() {
 function updateCategoryOptions() {
     if (!DOM.batchCategorySelect) return;
     DOM.batchCategorySelect.innerHTML = '<option value="">移动到分类...</option>' + state.categories
-        .map(category => `<option value="${String(category.id).replace(/"/g, '&quot;')}">${String(category.name).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])}</option>`)
+        .map(category => `<option value="${escapeHtmlAttribute(category.id)}">${escapeHtml(category.name)}</option>`)
         .join('');
 }
 

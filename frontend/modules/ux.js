@@ -2,6 +2,7 @@
  * Lightweight UX helpers: toast notifications, confirm dialog, and mobile category switcher data.
  */
 import { escapeHtml, escapeHtmlAttribute } from './utils.js';
+import { pushModal, popModal } from './modal-stack.js';
 
 export function buildCategorySheetItems({ categories = [], bookmarks = [] } = {}) {
     const countByCategory = new Map();
@@ -137,8 +138,6 @@ export function showConfirm({
         if (inputLabelEl) inputLabelEl.textContent = inputLabel;
     }
     overlay.classList.add('open');
-    overlay.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
 
     return new Promise(resolve => {
         let settled = false;
@@ -146,8 +145,7 @@ export function showConfirm({
             if (settled) return;
             settled = true;
             overlay.classList.remove('open');
-            overlay.setAttribute('aria-hidden', 'true');
-            document.body.style.overflow = '';
+            popModal('confirmOverlay');
             confirmBtn.removeEventListener('click', onConfirm);
             cancelBtn.removeEventListener('click', onCancel);
             overlay.removeEventListener('click', onOverlayClick);
@@ -158,10 +156,14 @@ export function showConfirm({
         const onCancel = () => cleanup(input ? null : false);
         const onOverlayClick = event => { if (event.target === overlay) cleanup(input ? null : false); };
         const onKeydown = event => {
-            if (event.key === 'Escape') cleanup(input ? null : false);
+            if (event.key === 'Escape') {
+                event.preventDefault?.();
+                cleanup(input ? null : false);
+            }
             if (input && event.key === 'Enter' && document.activeElement === inputEl) cleanup(inputEl.value);
         };
 
+        pushModal('confirmOverlay', { element: overlay, close: onCancel });
         confirmBtn.addEventListener('click', onConfirm);
         cancelBtn.addEventListener('click', onCancel);
         overlay.addEventListener('click', onOverlayClick);

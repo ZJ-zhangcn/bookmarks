@@ -52,18 +52,8 @@ export const scrollPositions = new Map();
 
 // 状态更新函数
 export function setCategories(val) { categories = val; dataVersion++; }
-function normalizeSearchText(bookmark) {
-    return [bookmark?.name, bookmark?.description, bookmark?.url, bookmark?.tags, bookmark?.category_name]
-        .map(value => Array.isArray(value) ? value.join(' ') : String(value || ''))
-        .join(' ')
-        .toLocaleLowerCase();
-}
-
 export function setBookmarks(val) {
-    bookmarks = (Array.isArray(val) ? val : []).map(bookmark => ({
-        ...bookmark,
-        searchText: normalizeSearchText(bookmark)
-    }));
+    bookmarks = Array.isArray(val) ? [...val] : [];
     dataVersion++;
 }
 export function setTodos(val) { todos = val; dataVersion++; }
@@ -108,7 +98,7 @@ function compareBookmarks(a, b) {
 export function upsertBookmark(bookmark) {
     if (!bookmark?.id) return null;
     const index = bookmarks.findIndex(item => item.id === bookmark.id);
-    const nextBookmark = { ...bookmark, searchText: normalizeSearchText(bookmark) };
+    const nextBookmark = { ...bookmark };
     if (index >= 0) bookmarks = bookmarks.map((item, itemIndex) => itemIndex === index ? { ...item, ...nextBookmark } : item);
     else bookmarks = [...bookmarks, nextBookmark];
     bookmarks.sort(compareBookmarks);

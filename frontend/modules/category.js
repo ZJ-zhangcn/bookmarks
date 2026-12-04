@@ -4,10 +4,11 @@
 import { DOM } from './dom.js';
 import * as state from './state.js';
 import { loadData, saveCollapsedState } from './api.js';
-import { renderAll, renderCategoryNav, renderBookmarks } from './render.js';
+import { renderAll, renderCategoryNav, renderBookmarks, refreshCategoryVirtualScroll } from './render.js';
 import { escapeHtml, escapeHtmlAttribute } from './utils.js';
 import { showToast, showConfirm } from './ux.js';
 import { apiRequest, runWithButton } from './api-client.js';
+import { pushModal, popModal } from './modal-stack.js';
 
 export function openCategoryModal(categoryId = null) {
     state.setEditingCategoryId(categoryId);
@@ -24,12 +25,13 @@ export function openCategoryModal(categoryId = null) {
     }
 
     DOM.categoryModal.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    pushModal('categoryModal', { element: DOM.categoryModal, close: closeCategoryModal });
+    DOM.categoryInputName?.focus?.();
 }
 
 export function closeCategoryModal() {
-    DOM.categoryModal.classList.remove('open');
-    document.body.style.overflow = '';
+    DOM.categoryModal?.classList?.remove('open');
+    popModal('categoryModal');
     state.setEditingCategoryId(null);
 }
 
@@ -86,8 +88,8 @@ export function renderCategoryList() {
         <div class="category-list-item" data-id="${escapeHtmlAttribute(c.id)}" data-index="${index}" draggable="true">
             <span class="drag-handle" title="拖拽排序">⋮⋮</span>
             <span class="category-list-name">${escapeHtml(c.name)}</span>
-            <button class="engine-action-btn edit" data-id="${escapeHtmlAttribute(c.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
-            <button class="engine-action-btn delete" data-id="${escapeHtmlAttribute(c.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+            <button class="engine-action-btn edit" data-id="${escapeHtmlAttribute(c.id)}" title="编辑分类" aria-label="编辑分类 ${escapeHtmlAttribute(c.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+            <button class="engine-action-btn delete" data-id="${escapeHtmlAttribute(c.id)}" title="删除分类" aria-label="删除分类 ${escapeHtmlAttribute(c.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
         </div>
     `).join('');
 
@@ -150,23 +152,34 @@ export async function saveCategoryOrder() {
 }
 
 export function toggleCategoryCollapse(categoryId) {
-    const section = document.querySelector(`.category-section[data-category-id="${categoryId}"]`);
+    const normalizedId = String(categoryId || '');
+    if (!normalizedId) return;
+    const section = document.querySelector(`.category-section[data-category-id="${CSS.escape(normalizedId)}"]`);
     if (!section) return;
 
     const grid = section.querySelector('.bookmarks-grid');
     const collapseBtn = section.querySelector('.collapse-btn');
-    const isCollapsed = state.collapsedCategories.has(categoryId);
+    const isCollapsed = section.classList.contains('collapsed') || state.collapsedCategories.has(normalizedId);
 
     if (isCollapsed) {
-        state.collapsedCategories.delete(categoryId);
+        state.collapsedCategories.delete(normalizedId);
         section.classList.remove('collapsed');
-        grid.style.display = '';
-        collapseBtn.title = '折叠';
+        if (grid) grid.style.display = '';
+        if (collapseBtn) {
+            collapseBtn.title = '折叠';
+            collapseBtn.setAttribute('aria-expanded', 'true');
+            collapseBtn.setAttribute('aria-label', '折叠分类');
+        }
+        refreshCategoryVirtualScroll(normalizedId);
     } else {
-        state.collapsedCategories.add(categoryId);
+        state.collapsedCategories.add(normalizedId);
         section.classList.add('collapsed');
-        grid.style.display = 'none';
-        collapseBtn.title = '展开';
+        if (grid) grid.style.display = 'none';
+        if (collapseBtn) {
+            collapseBtn.title = '展开';
+            collapseBtn.setAttribute('aria-expanded', 'false');
+            collapseBtn.setAttribute('aria-label', '展开分类');
+        }
     }
 
     saveCollapsedState();

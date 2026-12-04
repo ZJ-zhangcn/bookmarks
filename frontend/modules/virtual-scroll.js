@@ -8,9 +8,13 @@ export class VirtualScroll {
         this.container = options.container; // 滚动容器
         this.items = []; // 所有数据项
         this.renderItem = options.renderItem; // 渲染函数
+        this.onRender = typeof options.onRender === 'function' ? options.onRender : null;
         this.itemHeight = options.itemHeight || 140; // 预估卡片高度
         this.bufferSize = options.bufferSize || 3; // 缓冲区大小（上下各渲染N行）
         this.columnsCount = options.columnsCount || 4; // 列数
+        this.minCardWidth = options.minCardWidth || 168;
+        this.rowGap = options.rowGap ?? 13.6;
+        this.gridGapStyle = options.gridGap || '0.85rem';
         this.viewportHeightStyle = options.viewportHeight || 'min(72vh, 720px)'; // 内部滚动视口，避免 100% auto 高度撑满全量内容
 
         // 状态
@@ -21,6 +25,10 @@ export class VirtualScroll {
         this.visibleEnd = 0;
         this.renderStart = 0;
         this.renderEnd = 0;
+        this.lastRenderStart = -1;
+        this.lastRenderEnd = -1;
+        this.lastColumnsCount = -1;
+        this.dirty = true;
 
         // 滚动优化
         this.rafId = null;
@@ -102,6 +110,7 @@ export class VirtualScroll {
         this.items = items;
         this.itemHeights.clear();
         this.measuredRows.clear();
+        this.dirty = true;
         this.updateTotalHeight();
         this.render();
     }
@@ -114,6 +123,7 @@ export class VirtualScroll {
             this.columnsCount = count;
             this.itemHeights.clear();
             this.measuredRows.clear();
+            this.dirty = true;
             this.updateTotalHeight();
             this.render();
         }
@@ -126,12 +136,18 @@ export class VirtualScroll {
         this.viewportHeight = this.wrapper.clientHeight;
         this.scrollTop = this.wrapper.scrollTop;
 
-        // 响应式列数
+        // 与 CSS repeat(auto-fill, minmax(...)) 对齐列数与间距，避免 50 条阈值前后突变
         const width = this.wrapper.clientWidth;
-        let cols = 4;
-        if (width < 640) cols = 1;
-        else if (width < 1024) cols = 2;
-        else if (width < 1440) cols = 3;
+        const viewportWidth = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : width;
+        const isMobile = viewportWidth <= 768;
+        const isTinyMobile = viewportWidth <= 380;
+        const gapPx = isTinyMobile ? 4 : (isMobile ? 8 : 13.6);
+        const minCardWidth = isMobile ? 150 : this.minCardWidth;
+        const cols = isTinyMobile
+            ? 2
+            : Math.max(1, Math.floor((width + gapPx) / (minCardWidth + gapPx)));
+        this.rowGap = gapPx;
+        this.gridGapStyle = isTinyMobile ? 'var(--spacing-xs, 0.25rem)' : (isMobile ? 'var(--spacing-sm, 0.5rem)' : '0.85rem');
         this.setColumnsCount(cols);
     }
 
@@ -165,19 +181,19 @@ export class VirtualScroll {
      * 获取行高度
      */
     getRowHeight(row) {
-        // 检查该行是否有测量过的高度
+        // 检查该行是否有测量过的高度（补上 CSS Grid 行间距）
         const startIdx = row * this.columnsCount;
         const endIdx = Math.min(startIdx + this.columnsCount, this.items.length);
 
-        let maxHeight = this.itemHeight;
+        let maxHeight = 0;
         for (let i = startIdx; i < endIdx; i++) {
             const height = this.itemHeights.get(i);
             if (height) {
-                maxHeight = Math.max(maxHeight, height);
+                maxHeight = Math.max(maxHeight, height + this.rowGap);
             }
         }
 
-        return maxHeight;
+        return maxHeight || this.itemHeight;
     }
 
     /**
@@ -205,10 +221,26 @@ export class VirtualScroll {
     render() {
         if (!this.items.length) {
             this.content.innerHTML = '';
+            this.lastRenderStart = -1;
+            this.lastRenderEnd = -1;
+            this.dirty = false;
             return;
         }
 
         this.calculateVisibleRange();
+
+        const rangeUnchanged = !this.dirty
+            && this.renderStart === this.lastRenderStart
+            && this.renderEnd === this.lastRenderEnd
+            && this.columnsCount === this.lastColumnsCount;
+        if (rangeUnchanged) {
+            return;
+        }
+
+        this.dirty = false;
+        this.lastRenderStart = this.renderStart;
+        this.lastRenderEnd = this.renderEnd;
+        this.lastColumnsCount = this.columnsCount;
 
         // 计算渲染起始位置的 top 偏移
         const startRow = Math.floor(this.renderStart / this.columnsCount);
@@ -224,7 +256,7 @@ export class VirtualScroll {
         grid.style.right = '0';
         grid.style.display = 'grid';
         grid.style.gridTemplateColumns = `repeat(${this.columnsCount}, 1fr)`;
-        grid.style.gap = '1rem';
+        grid.style.gap = this.gridGapStyle;
 
         // 渲染可见项
         for (let i = this.renderStart; i < this.renderEnd; i++) {
@@ -242,6 +274,7 @@ export class VirtualScroll {
         // 更新 DOM
         this.content.innerHTML = '';
         this.content.appendChild(fragment);
+        this.onRender?.(grid);
 
         // 测量实际高度
         requestAnimationFrame(() => {

@@ -4,15 +4,30 @@
  */
 import * as state from './state.js';
 import { loadData } from './api.js';
-import { renderAll } from './render.js';
+import { renderAll, renderBookmarks } from './render.js';
 import { showToast } from './ux.js';
 import sortHelpers from './sort-helpers.cjs';
 import { apiRequest } from './api-client.js';
 
 const { moveItemInList } = sortHelpers;
 
+function findCategorySection(categoryId) {
+    return document.querySelector(`.category-section[data-category-id="${CSS.escape(String(categoryId))}"]`);
+}
+
+function disableBookmarkDrag(grid) {
+    grid.querySelectorAll('.bookmark-card').forEach(card => {
+        card.draggable = false;
+        card.classList.remove('sort-selected', 'dragging');
+        card.onclick = null;
+        card.ondragstart = null;
+        card.ondragend = null;
+        card.ondragover = null;
+    });
+}
+
 export function toggleBookmarkSorting(categoryId) {
-    const section = document.querySelector(`.category-section[data-category-id="${categoryId}"]`);
+    const section = findCategorySection(categoryId);
     if (!section) return;
 
     const grid = section.querySelector('.bookmarks-grid');
@@ -23,11 +38,17 @@ export function toggleBookmarkSorting(categoryId) {
         state.setSortingCategory(null);
         grid.classList.remove('sorting-mode');
         sortBtn.classList.remove('active');
+        disableBookmarkDrag(grid);
         const saveBtn = section.querySelector('.save-sort-btn');
         if (saveBtn) saveBtn.remove();
         if (moveToolbar) moveToolbar.remove();
+        renderBookmarks();
     } else {
+        const wasVirtual = grid.dataset.renderMode === 'virtual';
         state.setSortingCategory(categoryId);
+        if (wasVirtual) {
+            renderBookmarks();
+        }
         grid.classList.add('sorting-mode');
         sortBtn.classList.add('active');
 
@@ -99,9 +120,11 @@ export function enableBookmarkDrag(grid, _categoryId) {
             if (!draggedItem || draggedItem === card) return;
 
             const rect = card.getBoundingClientRect();
-            const midX = rect.left + rect.width / 2;
+            const isAbove = e.clientY < rect.top;
+            const isBelow = e.clientY > rect.bottom;
+            const insertBefore = isAbove || (!isBelow && e.clientX < rect.left + rect.width / 2);
 
-            if (e.clientX < midX) {
+            if (insertBefore) {
                 grid.insertBefore(draggedItem, card);
             } else {
                 grid.insertBefore(draggedItem, card.nextSibling);
@@ -111,7 +134,8 @@ export function enableBookmarkDrag(grid, _categoryId) {
 }
 
 export async function saveBookmarkOrder(categoryId) {
-    const section = document.querySelector(`.category-section[data-category-id="${categoryId}"]`);
+    const section = findCategorySection(categoryId);
+    if (!section) return;
     const grid = section.querySelector('.bookmarks-grid');
     const cards = grid.querySelectorAll('.bookmark-card');
 

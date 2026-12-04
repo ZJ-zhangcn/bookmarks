@@ -5,6 +5,7 @@
 import * as state from './state.js';
 import { escapeHtml, escapeHtmlAttribute, toSafeExternalUrl } from './utils.js';
 import { expandTodos } from './todo.js';
+import { pushModal, popModal } from './modal-stack.js';
 
 let overlay;
 let input;
@@ -95,8 +96,7 @@ function isOpen() {
 function openCommandPalette() {
     ensurePalette();
     overlay.classList.add('open');
-    overlay.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    pushModal('commandPalette', { element: overlay, close: closeCommandPalette });
     input.value = '';
     renderCommands('');
     requestAnimationFrame(() => input.focus());
@@ -105,8 +105,7 @@ function openCommandPalette() {
 function closeCommandPalette() {
     if (!overlay) return;
     overlay.classList.remove('open');
-    overlay.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
+    popModal('commandPalette');
 }
 
 function renderCommands(query) {

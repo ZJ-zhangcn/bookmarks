@@ -5,7 +5,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const css = fs.readFileSync(path.join(__dirname, '../frontend/index.css'), 'utf8');
+function readBundledCss(entryPath) {
+  const raw = fs.readFileSync(entryPath, 'utf8');
+  return raw.replace(/@import\s+['"]([^'"]+)['"];/g, (_, relPath) => {
+    const resolved = path.resolve(path.dirname(entryPath), relPath);
+    return readBundledCss(resolved);
+  });
+}
+
+const css = readBundledCss(path.join(__dirname, '../frontend/index.css'));
 
 function getLightThemeBlock() {
   const marker = '[data-theme="light"] {';
@@ -29,11 +37,13 @@ test('local visual light theme defines its own readable text tokens', () => {
 
   assert.doesNotMatch(block, /--text-muted:\s*var\(--text-tertiary\)/, 'muted text should be explicit in light mode');
   assert.match(block, /--glass-bg:\s*hsla\(0,\s*0%,\s*100%,\s*0\.9\)/, 'light cards should be bright enough for dark text');
+  assert.match(block, /--chip-count-text:\s*hsl\(152,\s*70%,\s*20%\)/);
+  assert.match(block, /--surface-glass-strong:\s*hsla\(0,\s*0%,\s*100%,\s*0\.94\)/);
 });
 
 test('light theme overrides dark-only surfaces and low contrast chips', () => {
   assert.match(css, /\[data-theme="light"\]\s+body\s*{[\s\S]*color-scheme:\s*light;/);
-  assert.match(css, /\[data-theme="light"\]\s+\.category-fab,[\s\S]*\.search-panel\s*{[\s\S]*background:\s*hsla\(0,\s*0%,\s*100%,\s*0\.94\)/);
-  assert.match(css, /\[data-theme="light"\]\s+\.category-count\s*{[\s\S]*color:\s*hsl\(152,\s*70%,\s*20%\)/);
-  assert.match(css, /\[data-theme="light"\]\s+\.tag-chip\s*{[\s\S]*color:\s*hsl\(215,\s*24%,\s*26%\)/);
+  assert.match(css, /\.category-fab\s*{[\s\S]*background:\s*var\(--modal-surface\)/);
+  assert.match(css, /\.category-sheet\s*{[\s\S]*background:\s*var\(--modal-surface\)/);
+  assert.match(css, /\.category-count\s*{[\s\S]*color:\s*var\(--chip-count-text\)/);
 });

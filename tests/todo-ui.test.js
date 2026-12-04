@@ -7,6 +7,10 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = relPath => fs.readFileSync(path.join(root, relPath), 'utf8');
+const readBundledCss = file => read(file).replace(/@import\s+['"]([^'"]+)['"];/g, (_, relPath) => {
+    const resolved = path.posix.join(path.posix.dirname(file), relPath.replace(/^\.\//, ''));
+    return read(resolved);
+});
 
 test('todo quick add guards IME composition and duplicate submissions', () => {
     const source = read('frontend/modules/todo.js');
@@ -34,7 +38,7 @@ test('todo collapse state persists and shows a summary instead of the list', () 
 });
 
 test('todo layout keeps the empty state compact and rows aligned', () => {
-    const css = read('frontend/index.css');
+    const css = readBundledCss('frontend/index.css');
 
     assert.match(css, /\.todo-card\s*\{[\s\S]*align-items:\s*center/);
     assert.match(css, /\.todo-card\s*\{[\s\S]*min-height:\s*40px/);

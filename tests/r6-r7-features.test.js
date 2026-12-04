@@ -13,8 +13,8 @@ test('PWA manifest no longer exposes the removed share target', () => {
     assert.doesNotMatch(main, /openBookmarkFromUrlParams/);
 });
 
-test('R7 uses a precomputed search index, IndexedDB fallback and binary-search virtual rows', () => {
-    assert.match(read('frontend/modules/state.js'), /searchText: normalizeSearchText/);
+test('R7 uses IndexedDB fallback, binary-search virtual rows and avoids dead searchText precomputation', () => {
+    assert.doesNotMatch(read('frontend/modules/state.js'), /normalizeSearchText|searchText/);
     assert.match(read('frontend/modules/api.js'), /readBootstrapCache/);
     assert.match(read('frontend/modules/bootstrap-cache.js'), /indexedDB\.open/);
     const virtual = read('frontend/modules/virtual-scroll.js');

@@ -9,17 +9,18 @@ import { loadIconLibrary } from './icon-library.js';
 import { toSafeDataImageUrl, toSafeImageUrl, escapeHtml, escapeHtmlAttribute } from './utils.js';
 import { showToast, showConfirm } from './ux.js';
 import { apiRequest, runWithButton } from './api-client.js';
+import { pushModal, popModal } from './modal-stack.js';
 
 export function openEngineModal() {
     renderEngineList();
     resetEngineForm();
     DOM.engineModal.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    pushModal('engineModal', { element: DOM.engineModal, close: closeEngineModal });
 }
 
 export function closeEngineModal() {
-    DOM.engineModal.classList.remove('open');
-    document.body.style.overflow = '';
+    DOM.engineModal?.classList?.remove('open');
+    popModal('engineModal');
 }
 
 export function renderEngineList() {
@@ -42,8 +43,8 @@ export function renderEngineList() {
                 <div class="engine-list-url">${escapeHtml(e.url)}</div>
             </div>
             <div class="engine-list-actions">
-                <button class="engine-action-btn edit" data-id="${escapeHtmlAttribute(e.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
-                <button class="engine-action-btn delete" data-id="${escapeHtmlAttribute(e.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+                <button class="engine-action-btn edit" data-id="${escapeHtmlAttribute(e.id)}" title="编辑搜索引擎" aria-label="编辑搜索引擎 ${escapeHtmlAttribute(e.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+                <button class="engine-action-btn delete" data-id="${escapeHtmlAttribute(e.id)}" title="删除搜索引擎" aria-label="删除搜索引擎 ${escapeHtmlAttribute(e.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
             </div>
         </div>
     `;

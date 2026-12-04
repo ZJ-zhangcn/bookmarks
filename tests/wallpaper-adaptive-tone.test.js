@@ -5,7 +5,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const css = fs.readFileSync(path.join(__dirname, '../frontend/index.css'), 'utf8');
+function readBundledCss(entryPath) {
+  const raw = fs.readFileSync(entryPath, 'utf8');
+  return raw.replace(/@import\s+['"]([^'"]+)['"];/g, (_, relPath) => {
+    const resolved = path.resolve(path.dirname(entryPath), relPath);
+    return readBundledCss(resolved);
+  });
+}
+
+const css = readBundledCss(path.join(__dirname, '../frontend/index.css'));
 const settingsSource = fs.readFileSync(path.join(__dirname, '../frontend/modules/personalization.js'), 'utf8');
 
 test('wallpaper luminance maps to adaptive foreground tone after dim overlay', () => {
@@ -23,22 +31,27 @@ test('wallpaper loader samples image luminance and writes data-wallpaper-tone', 
   assert.match(settingsSource, /setWallpaperTone\('', NaN\)/);
 });
 
-test('wallpaper tone CSS drives adaptive semi-transparent surfaces', () => {
+test('wallpaper tone CSS drives adaptive semi-transparent surfaces while keeping modals opaque', () => {
   assert.match(css, /\[data-wallpaper-tone="light"\]\s*{[\s\S]*--adaptive-surface:\s*hsla\(222,\s*34%,\s*12%,\s*0\.28\)[\s\S]*--adaptive-surface-strong:\s*hsla\(222,\s*34%,\s*12%,\s*0\.42\)[\s\S]*--adaptive-border:\s*hsla\(210,\s*18%,\s*96%,\s*0\.18\)/);
   assert.match(css, /\[data-wallpaper-tone="dark"\]\s*{[\s\S]*--adaptive-surface:\s*hsla\(220,\s*13%,\s*10%,\s*0\.32\)[\s\S]*--adaptive-surface-strong:\s*hsla\(220,\s*13%,\s*10%,\s*0\.46\)[\s\S]*--adaptive-border:\s*hsla\(210,\s*18%,\s*96%,\s*0\.16\)/);
   assert.match(css, /\[data-theme="light"\]\[data-wallpaper-tone\]\s*{[\s\S]*--adaptive-surface:\s*hsla\(0,\s*0%,\s*100%,\s*0\.52\)[\s\S]*--adaptive-surface-strong:\s*hsla\(0,\s*0%,\s*100%,\s*0\.66\)[\s\S]*--adaptive-text:\s*hsl\(222,\s*34%,\s*12%\)/);
   assert.match(css, /\[data-theme="dark"\]\[data-wallpaper-tone\]\s*{[\s\S]*--adaptive-text:\s*hsl\(210,\s*18%,\s*96%\)/);
-  assert.match(css, /\[data-wallpaper-tone\]\s+\.fixed-btn,[\s\S]*\.confirm-dialog\s*{[\s\S]*background:\s*var\(--adaptive-surface\)[\s\S]*border-color:\s*var\(--adaptive-border\)[\s\S]*backdrop-filter:\s*none/);
-  assert.match(css, /\[data-wallpaper-tone\]\s+\.web-search-input,[\s\S]*\.footer\s*{[\s\S]*background:\s*var\(--adaptive-surface\) !important[\s\S]*border-color:\s*var\(--adaptive-border\) !important[\s\S]*box-shadow:\s*var\(--adaptive-shadow\) !important/);
-  assert.match(css, /\[data-wallpaper-tone\]\s+\.web-search-input,[\s\S]*\.bookmark-card,[\s\S]*\.todo-card,[\s\S]*\.modal,[\s\S]*color:\s*var\(--adaptive-text\) !important/);
-  assert.match(css, /\.category-sheet,[\s\S]*\[data-wallpaper-tone\]\s+\.category-sheet\s*{[\s\S]*background:\s*hsl\(220,\s*13%,\s*10%\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /#bookmarkModal\.modal-overlay,[\s\S]*\[data-wallpaper-tone\]\s+#bookmarkModal\.modal-overlay\s*{[\s\S]*background:\s*rgba\(2,\s*6,\s*12,\s*0\.78\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /#bookmarkModal\s+\.modal,[\s\S]*\[data-wallpaper-tone\]\s+#bookmarkModal\s+\.modal\s*{[\s\S]*background:\s*hsl\(220,\s*13%,\s*10%\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /#bookmarkModal\s+\.form-group input,[\s\S]*\[data-wallpaper-tone\]\s+#bookmarkModal\s+\.category-recommendations \.rec-chip\s*{[\s\S]*background:\s*hsl\(220,\s*12%,\s*18%\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /\.engine-dropdown,[\s\S]*\[data-wallpaper-tone\]\s+\.engine-dropdown\s*{[\s\S]*background:\s*hsl\(220,\s*13%,\s*10%\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /\.search-suggestions,[\s\S]*\[data-wallpaper-tone\]\s+\.search-suggestions\s*{[\s\S]*background:\s*hsl\(220,\s*13%,\s*10%\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /#todoModal\.modal-overlay,[\s\S]*\[data-wallpaper-tone\]\s+#todoModal\.modal-overlay\s*{[\s\S]*background:\s*rgba\(2,\s*6,\s*12,\s*0\.78\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /#todoModal\s+\.modal,[\s\S]*\[data-wallpaper-tone\]\s+#todoModal\s+\.modal-body\s*{[\s\S]*background:\s*hsl\(220,\s*13%,\s*10%\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /\.confirm-dialog,[\s\S]*\[data-wallpaper-tone\]\s+\.confirm-dialog\s*{[\s\S]*background:\s*hsl\(220,\s*13%,\s*10%\) !important[\s\S]*backdrop-filter:\s*none !important/);
-  assert.match(css, /\[data-wallpaper-tone\]\s+\.category-fab-chevron,[\s\S]*\.confirm-input-wrap span\s*{[\s\S]*color:\s*var\(--adaptive-muted\)/);
+  assert.match(css, /\[data-wallpaper-tone\]\s*{[\s\S]*--surface-glass:\s*var\(--adaptive-surface\)[\s\S]*--surface-glass-border:\s*var\(--adaptive-border\)[\s\S]*--surface-blur:\s*none/);
+
+  // 玻璃态主界面组件统一走 --surface-glass / --surface-text token
+  assert.match(css, /\.web-search-input\s*{[\s\S]*color:\s*var\(--surface-text\)[\s\S]*background:\s*var\(--surface-glass\)/);
+  assert.match(css, /\.bookmark-card\s*{[\s\S]*background:\s*var\(--surface-glass\)[\s\S]*color:\s*var\(--surface-text\)/);
+
+  // 操作型浮层/弹窗走独立实底 --modal-* token，不跟随壁纸透明化
+  for (const selector of [
+    /\.modal\s*{[\s\S]*background:\s*var\(--modal-surface\)/,
+    /\.category-fab\s*{[\s\S]*background:\s*var\(--modal-surface\)/,
+    /\.category-sheet\s*{[\s\S]*background:\s*var\(--modal-surface\)/,
+    /\.engine-dropdown\s*{[\s\S]*background:\s*var\(--modal-surface\)/,
+    /\.search-suggestions\s*{[\s\S]*background:\s*var\(--modal-surface\)/,
+    /\.confirm-dialog\s*{[\s\S]*background:\s*var\(--modal-surface\)/,
+    /\.command-palette-panel\s*{[\s\S]*background:\s*var\(--modal-surface\)/
+  ]) {
+    assert.match(css, selector);
+  }
 });

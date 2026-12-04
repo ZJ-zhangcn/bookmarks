@@ -208,7 +208,8 @@ export function loadCollapsedState() {
     try {
         const saved = localStorage.getItem('collapsedCategories');
         if (saved) {
-            state.setCollapsedCategories(new Set(JSON.parse(saved)));
+            const parsed = JSON.parse(saved);
+            state.setCollapsedCategories(new Set((Array.isArray(parsed) ? parsed : []).map(id => String(id))));
         }
     } catch (e) {
         console.error('加载折叠状态失败:', e);

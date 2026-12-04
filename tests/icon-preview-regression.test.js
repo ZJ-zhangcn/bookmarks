@@ -7,6 +7,10 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = relPath => fs.readFileSync(path.join(root, relPath), 'utf8');
+const readBundledCss = file => read(file).replace(/@import\s+['"]([^'"]+)['"];/g, (_, relPath) => {
+    const resolved = path.posix.join(path.posix.dirname(file), relPath.replace(/^\.\//, ''));
+    return read(resolved);
+});
 
 test('auto icon candidates are not removed wholesale when preview images fail', () => {
     const source = read('frontend/modules/utils.js');
@@ -109,11 +113,11 @@ test('auto icon letter fallback remains selectable and saveable', () => {
 
 test('auto icon selected candidate is visibly and accessibly marked', () => {
     const pickerSource = read('frontend/modules/icon-picker.js');
-    const css = read('frontend/index.css');
+    const css = readBundledCss('frontend/index.css');
 
     assert.match(pickerSource, /aria-pressed="\$\{idx === 0 \? 'true' : 'false'\}"/);
     assert.match(pickerSource, /setAttribute\('aria-pressed', 'true'\)/);
     assert.match(css, /\.icon-option-wrap\.selected::after\s*{[\s\S]*content:\s*'✓'/);
-    assert.match(css, /\.icon-option-wrap\.selected\s*{[\s\S]*box-shadow:[\s\S]*0 0 0 2px/);
-    assert.match(css, /#bookmarkModal \.icon-option-wrap\.selected,[\s\S]*background-image:[\s\S]*!important;[\s\S]*border-color:\s*var\(--primary\) !important;[\s\S]*box-shadow:[\s\S]*!important/);
+    assert.match(css, /\.icon-option-wrap\.selected\s*{[\s\S]*border-color:\s*var\(--primary\)[\s\S]*background-image:[\s\S]*box-shadow:[\s\S]*0 0 0 2px/);
+    assert.match(css, /\[data-theme="light"\]\s+\.icon-option-wrap\.selected\s*{[\s\S]*background-image:[\s\S]*box-shadow:[\s\S]*0 0 0 2px/);
 });

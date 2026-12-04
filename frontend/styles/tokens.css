@@ -1,0 +1,183 @@
+/* ========================================
+   设计 Token、主题与壁纸自适应表面变量
+   ======================================== */
+:root {
+    --primary-hue: 152;
+    --primary: hsl(152, 72%, 46%);
+    --primary-light: hsl(151, 70%, 60%);
+    --primary-dark: hsl(154, 80%, 32%);
+    --accent-1: hsl(152, 70%, 46%);
+    --accent-2: hsl(181, 48%, 46%);
+    --accent-3: hsl(42, 70%, 55%);
+    --accent-primary: var(--primary);
+
+    --bg-primary: hsl(220, 14%, 7%);
+    --bg-secondary: hsl(220, 13%, 10%);
+    --bg-tertiary: hsl(220, 12%, 15%);
+    --glass-bg: hsla(220, 13%, 12%, 0.78);
+    --glass-border: hsla(152, 40%, 64%, 0.13);
+    --glass-shadow: 0 14px 40px hsla(0, 0%, 0%, 0.34);
+
+    --text-primary: hsl(210, 18%, 94%);
+    --text-secondary: hsl(210, 12%, 72%);
+    --text-tertiary: hsl(210, 9%, 56%);
+    --text-muted: var(--text-tertiary);
+
+    --adaptive-surface: hsla(220, 13%, 12%, 0.82);
+    --adaptive-surface-strong: hsla(220, 13%, 10%, 0.94);
+    --adaptive-text: hsl(210, 18%, 94%);
+    --adaptive-muted: hsl(210, 12%, 72%);
+    --adaptive-border: hsla(152, 40%, 64%, 0.16);
+    --adaptive-shadow: 0 14px 40px hsla(0, 0%, 0%, 0.36);
+
+    /* 页面玻璃态表面 token（随主题与壁纸自适应切换） */
+    --surface-glass: var(--glass-bg);
+    --surface-glass-strong: hsla(220, 16%, 11%, 0.94);
+    --surface-glass-border: var(--glass-border);
+    --surface-glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+    --surface-blur: blur(12px);
+    --surface-text: var(--text-primary);
+    --surface-muted: var(--text-tertiary);
+
+    /* 操作型浮层/弹窗实底 token（始终保持高可读不透明表面） */
+    --modal-overlay-bg: rgba(2, 6, 12, 0.78);
+    --modal-sheet-overlay-bg: rgba(2, 6, 12, 0.62);
+    --modal-surface: hsl(220, 13%, 10%);
+    --modal-surface-alt: hsl(220, 12%, 13%);
+    --modal-card-bg: hsl(220, 12%, 15%);
+    --modal-input-bg: hsl(220, 12%, 18%);
+    --modal-border: hsla(152, 40%, 64%, 0.18);
+    --modal-border-subtle: hsla(152, 40%, 64%, 0.14);
+    --modal-shadow: 0 24px 70px rgba(0, 0, 0, 0.48);
+    --modal-dropdown-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+    --modal-item-hover: hsl(220, 12%, 15%);
+    --modal-active-bg: hsla(152, 72%, 42%, 0.22);
+    --modal-active-text: var(--text-primary);
+    --modal-active-border: hsla(152, 72%, 56%, 0.42);
+
+    --chip-count-text: hsl(152, 56%, 66%);
+    --chip-count-bg: hsla(152, 60%, 38%, 0.16);
+    --chip-count-border: hsla(152, 48%, 52%, 0.18);
+    --info-box-bg: hsl(152, 26%, 14%);
+    --info-box-border: hsla(152, 50%, 46%, 0.28);
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 14px;
+    --radius-xl: 18px;
+    --radius-full: 9999px;
+
+    --spacing-xs: 0.25rem;
+    --spacing-sm: 0.5rem;
+    --spacing-md: 1rem;
+    --spacing-lg: 1.5rem;
+    --spacing-xl: 2rem;
+    --spacing-2xl: 3rem;
+
+    --transition-fast: 150ms ease;
+    --transition-normal: 250ms ease;
+    --transition-slow: 400ms ease;
+
+    --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* 浅色主题 */
+[data-theme="light"] {
+    color-scheme: light;
+    --primary-hue: 152;
+    --primary: hsl(152, 64%, 34%);
+    --primary-light: hsl(151, 58%, 36%);
+    --primary-dark: hsl(154, 70%, 24%);
+    --accent-1: hsl(152, 64%, 34%);
+    --accent-2: hsl(181, 42%, 34%);
+    --accent-3: hsl(42, 64%, 38%);
+    --accent-primary: var(--primary);
+
+    --bg-primary: hsl(210, 22%, 96%);
+    --bg-secondary: hsl(210, 20%, 92%);
+    --bg-tertiary: hsl(210, 16%, 84%);
+    --glass-bg: hsla(0, 0%, 100%, 0.9);
+    --glass-border: hsla(152, 28%, 32%, 0.22);
+    --glass-shadow: 0 10px 28px hsla(215, 24%, 26%, 0.12);
+
+    --text-primary: hsl(222, 34%, 12%);
+    --text-secondary: hsl(218, 22%, 28%);
+    --text-tertiary: hsl(215, 16%, 38%);
+    --text-muted: hsl(215, 14%, 42%);
+
+    --adaptive-surface: hsla(0, 0%, 100%, 0.88);
+    --adaptive-surface-strong: hsla(0, 0%, 100%, 0.96);
+    --adaptive-text: hsl(222, 34%, 12%);
+    --adaptive-muted: hsl(215, 16%, 38%);
+    --adaptive-border: hsla(152, 28%, 32%, 0.24);
+    --adaptive-shadow: 0 14px 36px hsla(215, 24%, 26%, 0.16);
+
+    --surface-glass: var(--glass-bg);
+    --surface-glass-strong: hsla(0, 0%, 100%, 0.94);
+    --surface-glass-border: var(--glass-border);
+    --surface-glass-shadow: var(--glass-shadow);
+
+    --modal-overlay-bg: rgba(15, 23, 42, 0.42);
+    --modal-sheet-overlay-bg: rgba(15, 23, 42, 0.36);
+    --modal-surface: hsl(210, 24%, 96%);
+    --modal-surface-alt: hsl(210, 22%, 91%);
+    --modal-card-bg: hsl(0, 0%, 100%);
+    --modal-input-bg: hsl(210, 24%, 98%);
+    --modal-border: hsla(215, 18%, 42%, 0.18);
+    --modal-border-subtle: hsla(215, 18%, 42%, 0.16);
+    --modal-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
+    --modal-dropdown-shadow: 0 18px 44px rgba(15, 23, 42, 0.22);
+    --modal-item-hover: hsl(0, 0%, 100%);
+    --modal-active-bg: hsl(152, 42%, 90%);
+    --modal-active-text: hsl(152, 70%, 20%);
+    --modal-active-border: hsl(152, 32%, 72%);
+
+    --chip-count-text: hsl(152, 70%, 20%);
+    --chip-count-bg: hsl(152, 42%, 90%);
+    --chip-count-border: hsl(152, 32%, 72%);
+    --info-box-bg: hsl(152, 42%, 93%);
+    --info-box-border: hsl(152, 34%, 74%);
+}
+
+/* 壁纸亮度自适应前景色阶 */
+[data-wallpaper-tone="light"] {
+    --adaptive-surface: hsla(222, 34%, 12%, 0.28);
+    --adaptive-surface-strong: hsla(222, 34%, 12%, 0.42);
+    --adaptive-text: hsl(210, 18%, 96%);
+    --adaptive-muted: hsl(210, 14%, 82%);
+    --adaptive-border: hsla(210, 18%, 96%, 0.18);
+    --adaptive-shadow: 0 12px 30px hsla(222, 34%, 12%, 0.18);
+}
+
+[data-wallpaper-tone="dark"] {
+    --adaptive-surface: hsla(220, 13%, 10%, 0.32);
+    --adaptive-surface-strong: hsla(220, 13%, 10%, 0.46);
+    --adaptive-text: hsl(210, 18%, 96%);
+    --adaptive-muted: hsl(210, 14%, 82%);
+    --adaptive-border: hsla(210, 18%, 96%, 0.16);
+    --adaptive-shadow: 0 12px 30px hsla(0, 0%, 0%, 0.20);
+}
+
+[data-theme="light"][data-wallpaper-tone] {
+    --adaptive-surface: hsla(0, 0%, 100%, 0.52);
+    --adaptive-surface-strong: hsla(0, 0%, 100%, 0.66);
+    --adaptive-text: hsl(222, 34%, 12%);
+    --adaptive-muted: hsl(215, 22%, 28%);
+    --adaptive-border: hsla(215, 22%, 28%, 0.20);
+    --adaptive-shadow: 0 12px 30px hsla(215, 24%, 26%, 0.14);
+}
+
+[data-theme="dark"][data-wallpaper-tone] {
+    --adaptive-text: hsl(210, 18%, 96%);
+    --adaptive-muted: hsl(210, 14%, 82%);
+}
+
+[data-wallpaper-tone] {
+    --surface-glass: var(--adaptive-surface);
+    --surface-glass-strong: var(--adaptive-surface-strong);
+    --surface-glass-border: var(--adaptive-border);
+    --surface-glass-shadow: var(--adaptive-shadow);
+    --surface-text: var(--adaptive-text);
+    --surface-muted: var(--adaptive-muted);
+    --surface-blur: none;
+}

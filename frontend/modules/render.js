@@ -15,6 +15,15 @@ import { createVirtualScroll } from './virtual-scroll.js';
 // 虚拟滚动实例映射（按分类ID）
 const virtualScrollInstances = new Map();
 const VIRTUAL_SCROLL_THRESHOLD = 50; // 书签数量超过此值时启用虚拟滚动
+let iconObserveRafId = null;
+
+function scheduleObserveBookmarkIcons() {
+    if (iconObserveRafId !== null) return;
+    iconObserveRafId = requestAnimationFrame(() => {
+        iconObserveRafId = null;
+        observeBookmarkIcons();
+    });
+}
 
 export function renderAll() {
     renderCategoryNav();
@@ -49,12 +58,27 @@ export function updateCategoryQuickLabel() {
 export function renderBookmarks() {
     let hasResults = false;
 
+    const validCategoryIds = new Set(state.categories.map(category => String(category.id)));
+    DOM.bookmarksContainer.querySelectorAll('.category-section[data-category-id]').forEach(existingSection => {
+        const existingId = existingSection.dataset.categoryId;
+        if (!validCategoryIds.has(String(existingId))) {
+            const vsInstance = virtualScrollInstances.get(existingId);
+            if (vsInstance) {
+                vsInstance.unmount();
+                virtualScrollInstances.delete(existingId);
+            }
+            existingSection.remove();
+        }
+    });
+
     const bookmarksByCategory = new Map();
     state.bookmarks.forEach(bookmark => {
         const categoryId = bookmark.category_id;
         if (!bookmarksByCategory.has(categoryId)) bookmarksByCategory.set(categoryId, []);
         bookmarksByCategory.get(categoryId).push(bookmark);
     });
+
+    let domCursor = DOM.bookmarksContainer.firstElementChild;
 
     state.categories.forEach((category, idx) => {
         const isCurrentCategoryActive = state.currentCategory === 'all' || state.currentCategory === category.id;
@@ -67,6 +91,8 @@ export function renderBookmarks() {
         if (!shouldShow) {
             if (section) {
                 section.style.display = 'none';
+                if (domCursor === section) domCursor = section.nextElementSibling;
+                else DOM.bookmarksContainer.insertBefore(section, domCursor || null);
                 // 销毁虚拟滚动实例
                 const vsInstance = virtualScrollInstances.get(category.id);
                 if (vsInstance) {
@@ -79,20 +105,31 @@ export function renderBookmarks() {
 
         hasResults = true;
 
-        const isCollapsed = state.collapsedCategories.has(category.id);
+        const isCollapsed = state.collapsedCategories.has(String(category.id));
 
         if (!section) {
             section = createCategorySection(category, isCollapsed, idx);
-            DOM.bookmarksContainer.appendChild(section);
+            DOM.bookmarksContainer.insertBefore(section, domCursor || null);
         } else {
             section.style.display = 'block';
             if (isCollapsed) section.classList.add('collapsed');
             else section.classList.remove('collapsed');
+            const titleEl = section.querySelector('.category-title');
+            if (titleEl && titleEl.textContent !== category.name) {
+                titleEl.textContent = category.name;
+            }
             const collapseBtn = section.querySelector('.collapse-btn');
-            if (collapseBtn) collapseBtn.title = isCollapsed ? '展开' : '折叠';
+            if (collapseBtn) {
+                collapseBtn.title = isCollapsed ? '展开' : '折叠';
+                collapseBtn.setAttribute('aria-expanded', String(!isCollapsed));
+                collapseBtn.setAttribute('aria-label', isCollapsed ? '展开分类' : '折叠分类');
+            }
 
             const grid = section.querySelector('.bookmarks-grid');
             if (grid) grid.style.display = isCollapsed ? 'none' : '';
+
+            if (domCursor === section) domCursor = section.nextElementSibling;
+            else DOM.bookmarksContainer.insertBefore(section, domCursor || null);
         }
 
         const grid = section.querySelector('.bookmarks-grid');
@@ -100,12 +137,14 @@ export function renderBookmarks() {
 
         const currentDataVersion = grid.dataset.version || '-1';
 
+        // 决定是否使用虚拟滚动（排序中的目标分类使用全量渲染以支持完整重排）
+        const useVirtualScroll = items.length >= VIRTUAL_SCROLL_THRESHOLD && state.sortingCategory !== category.id;
+        const currentModeIsVirtual = grid.dataset.renderMode === 'virtual';
+
         const needsUpdate =
             currentDataVersion !== String(state.dataVersion) ||
-            grid.childElementCount === 0;
-
-        // 决定是否使用虚拟滚动
-        const useVirtualScroll = items.length >= VIRTUAL_SCROLL_THRESHOLD && !state.sortingCategory;
+            grid.childElementCount === 0 ||
+            useVirtualScroll !== currentModeIsVirtual;
 
         if (needsUpdate) {
             if (useVirtualScroll) {
@@ -126,6 +165,10 @@ export function renderBookmarks() {
                             const div = document.createElement('div');
                             div.innerHTML = createBookmarkCard(item);
                             return div.firstElementChild;
+                        },
+                        onRender: gridEl => {
+                            bindImageFallbacks(gridEl);
+                            scheduleObserveBookmarkIcons();
                         }
                     });
 
@@ -181,9 +224,7 @@ export function renderBookmarks() {
     DOM.emptyState.style.display = hasResults ? 'none' : 'block';
     DOM.bookmarksContainer.style.display = hasResults ? 'flex' : 'none';
 
-    requestAnimationFrame(() => {
-        setTimeout(observeBookmarkIcons, 50);
-    });
+    scheduleObserveBookmarkIcons();
 }
 
 /**
@@ -194,6 +235,15 @@ export function cleanupVirtualScrolls() {
     virtualScrollInstances.clear();
 }
 
+export function refreshCategoryVirtualScroll(categoryId) {
+    const vsInstance = virtualScrollInstances.get(categoryId) || virtualScrollInstances.get(String(categoryId));
+    if (!vsInstance) return;
+    requestAnimationFrame(() => {
+        vsInstance.updateViewport();
+        vsInstance.render();
+    });
+}
+
 function createCategorySection(category, isCollapsed, idx) {
     const section = document.createElement('section');
     section.className = 'category-section' + (isCollapsed ? ' collapsed' : '');
@@ -202,17 +252,17 @@ function createCategorySection(category, isCollapsed, idx) {
 
     section.innerHTML = `
         <header class="category-header">
-            <button class="collapse-btn" data-category="${escapeHtmlAttribute(category.id)}" title="${isCollapsed ? '展开' : '折叠'}">
+            <button type="button" class="collapse-btn" data-category="${escapeHtmlAttribute(category.id)}" title="${isCollapsed ? '展开' : '折叠'}" aria-expanded="${String(!isCollapsed)}" aria-label="${isCollapsed ? '展开分类' : '折叠分类'}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="m6 9 6 6 6-6"/>
                 </svg>
             </button>
             <h2 class="category-title">${escapeHtml(category.name)}</h2>
             <div class="category-header-actions">
-                <button class="header-action-btn add-btn" data-category="${escapeHtmlAttribute(category.id)}" title="添加书签">
+                <button class="header-action-btn add-btn" data-category="${escapeHtmlAttribute(category.id)}" title="添加书签" aria-label="添加书签">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
                 </button>
-                <button class="header-action-btn sort-btn" data-category="${escapeHtmlAttribute(category.id)}" title="排序书签">
+                <button class="header-action-btn sort-btn" data-category="${escapeHtmlAttribute(category.id)}" title="排序书签" aria-label="排序书签">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h12M3 18h6"/></svg>
                 </button>
             </div>
@@ -281,10 +331,10 @@ export function createBookmarkCard(item) {
         <a href="${toSafeExternalUrl(item.url)}" class="bookmark-card" target="_blank" rel="noopener" data-id="${escapeHtmlAttribute(item.id)}">
             ${state.batchMode ? `<input class="batch-select" type="checkbox" data-id="${escapeHtmlAttribute(item.id)}" aria-label="选择 ${escapeHtmlAttribute(item.name)}" ${state.batchSelectedIds.has(item.id) ? 'checked' : ''}>` : ''}
             <div class="bookmark-actions">
-                <button class="bookmark-action-btn edit" data-id="${escapeHtmlAttribute(item.id)}" title="编辑">
+                <button class="bookmark-action-btn edit" data-id="${escapeHtmlAttribute(item.id)}" title="编辑" aria-label="编辑书签 ${escapeHtmlAttribute(item.name)}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
-                <button class="bookmark-action-btn delete" data-id="${escapeHtmlAttribute(item.id)}" title="删除">
+                <button class="bookmark-action-btn delete" data-id="${escapeHtmlAttribute(item.id)}" title="删除" aria-label="删除书签 ${escapeHtmlAttribute(item.name)}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                 </button>
             </div>
@@ -430,15 +480,15 @@ export function createTodoCard(todo, isCompleted = false) {
                 </svg>
             </div>
             ` : ''}
-            <button class="${checkClass}" data-id="${todo.id}" title="${checkTitle}"></button>
+            <button class="${checkClass}" data-id="${todo.id}" title="${checkTitle}" aria-label="${checkTitle}"></button>
             <div class="todo-content">
                 <div class="todo-title">${escapeHtml(todo.title)}</div>
             </div>
             <div class="todo-actions">
-                <button class="todo-action-btn edit" data-id="${todo.id}" title="编辑">
+                <button class="todo-action-btn edit" data-id="${todo.id}" title="编辑" aria-label="编辑待办">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
-                <button class="todo-action-btn delete" data-id="${todo.id}" title="删除">
+                <button class="todo-action-btn delete" data-id="${todo.id}" title="删除" aria-label="删除待办">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                 </button>
             </div>

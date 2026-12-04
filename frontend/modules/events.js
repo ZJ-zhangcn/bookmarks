@@ -16,6 +16,7 @@ import { handleTodoClick, closeTodoModal, saveTodo, bindQuickInputEvent, bindTod
 import { initUxFeedback, renderCategorySheet } from './ux.js';
 import { initCommandPalette } from './command-palette.js';
 import { bindBatchEvents } from './batch.js';
+import { pushModal, popModal, closeTopModal } from './modal-stack.js';
 import searchHelpers from './search-helpers.cjs';
 
 const { buildWebSearchUrl } = searchHelpers;
@@ -33,15 +34,13 @@ function openCategorySheet() {
         currentCategory: state.currentCategory
     });
     DOM.categorySheetOverlay.classList.add('open');
-    DOM.categorySheetOverlay.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    pushModal('categorySheetOverlay', { element: DOM.categorySheetOverlay, close: closeCategorySheet });
 }
 
 function closeCategorySheet() {
     if (!DOM.categorySheetOverlay) return;
     DOM.categorySheetOverlay.classList.remove('open');
-    DOM.categorySheetOverlay.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
+    popModal('categorySheetOverlay');
 }
 
 function scrollToCategory(categoryId) {
@@ -73,7 +72,6 @@ async function withAi(action, ...args) {
 
 const openSettingsModal = () => withSettings('openSettingsModal');
 const closeSettingsModal = () => withSettings('closeSettingsModal');
-const closeAllModals = () => withSettings('closeAllModals');
 const saveWebdavSettings = () => withSettings('saveWebdavSettings');
 const webdavUpload = () => withSettings('webdavUpload');
 const webdavDownload = () => withSettings('webdavDownload');
@@ -307,9 +305,12 @@ export function bindAllEvents() {
             return;
         }
 
-        // Escape: Close all modals
+        // Escape: 关闭栈顶模态框
         if (e.key === 'Escape') {
-            closeAllModals();
+            if (e.defaultPrevented) return;
+            if (closeTopModal()) {
+                e.preventDefault();
+            }
             return;
         }
 

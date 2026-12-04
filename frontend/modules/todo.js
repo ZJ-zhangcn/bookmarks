@@ -8,6 +8,7 @@ import { loadTodos } from './api.js';
 import { renderTodos } from './render.js';
 import { showToast, showConfirm } from './ux.js';
 import { apiRequest, runWithButton } from './api-client.js';
+import { pushModal, popModal } from './modal-stack.js';
 
 // 拖拽状态
 let draggedTodo = null;
@@ -146,14 +147,14 @@ export function openTodoModal(todoId = null) {
     }
 
     DOM.todoModal.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    pushModal('todoModal', { element: DOM.todoModal, close: closeTodoModal });
     DOM.todoInputTitle.focus();
     if (todoId) DOM.todoInputTitle.select();
 }
 
 export function closeTodoModal() {
-    DOM.todoModal.classList.remove('open');
-    document.body.style.overflow = '';
+    DOM.todoModal?.classList?.remove('open');
+    popModal('todoModal');
     state.setEditingTodoId(null);
 }
 

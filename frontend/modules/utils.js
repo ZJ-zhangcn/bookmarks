@@ -36,17 +36,6 @@ export function escapeHtmlAttribute(s) {
     return escapeHtml(s).replace(/\r?\n/g, ' ');
 }
 
-export function highlightText(text, searchTerm) {
-    const source = escapeHtml(text);
-    if (!searchTerm || !source) return source;
-    const regex = new RegExp(`(${escapeRegExp(escapeHtml(searchTerm))})`, 'gi');
-    return source.replace(regex, '<span class="highlight">$1</span>');
-}
-
-export function escapeRegExp(s) {
-    return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 export function toSafeDataImageUrl(url) {
     const src = String(url || '').trim();
     return /^data:image\/(png|jpe?g|gif|webp|svg\+xml|x-icon|vnd\.microsoft\.icon|icon);base64,[a-z0-9+/=\s]+$/i.test(src) ? src : '';

@@ -5,6 +5,10 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const readBundledCss = file => read(file).replace(/@import\s+['"]([^'"]+)['"];/g, (_, relPath) => {
+    const resolved = path.posix.join(path.posix.dirname(file), relPath.replace(/^\.\//, ''));
+    return read(resolved);
+});
 const loadStickyModule = () => import(`data:text/javascript;base64,${Buffer.from(read('frontend/modules/web-search.js')).toString('base64')}`);
 
 test('homepage keeps a single web search form outside the scrolling header', () => {
@@ -28,7 +32,7 @@ test('bookmark search is removed from event wiring, state and personalization', 
 });
 
 test('sticky styles reserve space for categories and fixed actions without legacy search CSS', () => {
-    const css = read('frontend/index.css');
+    const css = readBundledCss('frontend/index.css');
     assert.match(css, /\.web-search-container\s*\{[^}]*position:\s*sticky;[^}]*top:\s*calc\(12px \+ env\(safe-area-inset-top\)\);[^}]*z-index:\s*200;/);
     assert.match(css, /\.category-header\s*\{[^}]*top:\s*var\(--web-search-offset, 0px\)/);
     assert.match(css, /\.category-section\s*\{[^}]*scroll-margin-top:\s*var\(--web-search-offset, 0px\)/);
@@ -150,6 +154,53 @@ test('sticky layout falls back to window resize when ResizeObserver is unavailab
         layout.resize();
         assert.equal(layout.properties.get('--web-search-offset'), '0px');
     });
+});
+
+test('sticky search shortens placeholder on narrow mobile viewports when pinned', async () => {
+    const names = ['window', 'getComputedStyle', 'ResizeObserver'];
+    const originals = new Map(names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+    const searchInput = {
+        placeholder: '输入关键词搜索或网址直达...',
+        getAttribute(attr) { return attr === 'placeholder' ? '输入关键词搜索或网址直达...' : null; }
+    };
+    let rectTop = 200;
+    let resize;
+    let scroll;
+    const page = { style: { setProperty() {} } };
+    const container = {
+        closest() { return page; },
+        querySelector(sel) { return sel === '#webSearchInput' ? searchInput : null; },
+        getBoundingClientRect() { return { height: 52, top: rectTop }; },
+        classList: { toggle() {} }
+    };
+
+    try {
+        globalThis.getComputedStyle = () => ({ top: '12px', marginBottom: '16px' });
+        globalThis.window = {
+            innerWidth: 390,
+            addEventListener(event, cb) {
+                if (event === 'resize') resize = cb;
+                else if (event === 'scroll') scroll = cb;
+            }
+        };
+        const { initWebSearchSticky } = await loadStickyModule();
+        initWebSearchSticky(container);
+        assert.equal(searchInput.placeholder, '输入关键词搜索或网址直达...');
+
+        rectTop = 12;
+        scroll();
+        assert.equal(searchInput.placeholder, '搜索或网址...');
+
+        globalThis.window.innerWidth = 1024;
+        resize();
+        assert.equal(searchInput.placeholder, '输入关键词搜索或网址直达...');
+    } finally {
+        for (const name of names) {
+            const descriptor = originals.get(name);
+            if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+            else delete globalThis[name];
+        }
+    }
 });
 
 test('sticky initialization tolerates a missing search container', async () => {

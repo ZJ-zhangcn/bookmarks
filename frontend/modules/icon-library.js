@@ -145,7 +145,7 @@ async function handleIconDelete(iconId, isTemp) {
             danger: true
         });
         if (!ok) return;
-        const item = document.querySelector(`.icon-library-item[data-id="${iconId}"]`);
+        const item = document.querySelector(`.icon-library-item[data-id="${CSS.escape(String(iconId))}"]`);
         if (!item) return;
         const iconData = decodeURIComponent(item.dataset.icon);
 
@@ -183,7 +183,7 @@ async function handleIconItemClick(event) {
     }
 }
 
-window.selectAllIcons = function(checked) {
+function selectAllIcons(checked) {
     state.selectedIcons.clear();
 
     const checkboxes = DOM.settingsIconLibraryGrid?.querySelectorAll('.icon-checkbox');
@@ -204,7 +204,7 @@ window.selectAllIcons = function(checked) {
     });
 
     updateBatchDeleteButton();
-};
+}
 
 export function updateIconLibraryCount() {
     const countEl = document.getElementById('iconLibraryCount');
@@ -252,7 +252,7 @@ export async function batchDeleteIcons() {
 
         for (const iconId of state.selectedIcons) {
             if (iconId.startsWith('temp_')) {
-                const item = document.querySelector(`.icon-library-item[data-id="${iconId}"]`);
+                const item = document.querySelector(`.icon-library-item[data-id="${CSS.escape(String(iconId))}"]`);
                 if (item) {
                     const iconData = decodeURIComponent(item.dataset.icon);
                     tempIconsData.push(iconData);
@@ -393,5 +393,11 @@ export function bindIconLibraryManageEvents() {
     const batchDeleteBtn = document.getElementById('iconBatchDeleteBtn');
     if (batchDeleteBtn) {
         batchDeleteBtn.onclick = batchDeleteIcons;
+    }
+
+    const selectAllCheckbox = document.getElementById('iconSelectAll');
+    if (selectAllCheckbox) {
+        selectAllCheckbox.checked = false;
+        selectAllCheckbox.onchange = e => selectAllIcons(e.target.checked);
     }
 }

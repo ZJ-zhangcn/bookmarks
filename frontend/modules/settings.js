@@ -12,6 +12,7 @@ import { renderCategoryList } from './category.js';
 import { apiRequest, runWithButton } from './api-client.js';
 import { showToast } from './ux.js';
 import { loadPersonalization } from './personalization.js';
+import { pushModal, popModal, closeAllModalsInStack } from './modal-stack.js';
 
 export { initTheme, applyTheme, setTheme } from './theme.js';
 export {
@@ -37,7 +38,7 @@ export function openSettingsModal() {
     loadOffsiteStatus();
     bindOffsiteBackupEvents();
     DOM.settingsModal.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    pushModal('settingsModal', { element: DOM.settingsModal, close: closeSettingsModal });
 }
 
 export async function loadOffsiteStatus() {
@@ -81,13 +82,16 @@ function formatDate(value) {
 }
 
 export function closeSettingsModal() {
-    DOM.settingsModal.classList.remove('open');
-    document.body.style.overflow = '';
+    DOM.settingsModal?.classList?.remove('open');
+    popModal('settingsModal');
 }
 
 export function closeAllModals() {
-    [DOM.engineModal, DOM.bookmarkModal, DOM.categoryModal, DOM.settingsModal, DOM.todoModal].forEach(m => m?.classList.remove('open'));
-    document.body.style.overflow = '';
+    closeAllModalsInStack();
+    [DOM.engineModal, DOM.bookmarkModal, DOM.categoryModal, DOM.settingsModal, DOM.todoModal].forEach(m => {
+        m?.classList?.remove('open');
+        m?.setAttribute?.('aria-hidden', 'true');
+    });
 }
 
 function formatReleaseTime(value) {

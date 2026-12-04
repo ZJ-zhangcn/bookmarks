@@ -14,6 +14,17 @@
     <!-- Favicon -->
     <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('theme') || 'dark';
+                var theme = saved === 'system'
+                    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+                    : saved;
+                document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+            } catch (e) {}
+        })();
+    </script>
     <style>
         :root {
             --primary-hue: 152;
@@ -22,6 +33,12 @@
             --glass-border: hsla(152, 40%, 64%, 0.13);
             --text-secondary: hsl(210, 12%, 72%);
             --spacing-md: 1rem;
+        }
+        [data-theme="light"] {
+            --primary: hsl(152, 64%, 34%);
+            --bg-primary: hsl(210, 22%, 96%);
+            --glass-border: hsla(152, 28%, 32%, 0.22);
+            --text-secondary: hsl(218, 22%, 28%);
         }
         body { margin: 0; background: var(--bg-primary); }
         .loading-overlay {
@@ -279,7 +296,7 @@
                 <path d="m8 12 2.5 2.5L16 9" />
             </svg>
         </button>
-        <button class="fixed-btn" id="settingsBtn" title="设置">
+        <button class="fixed-btn" id="settingsBtn" title="设置" aria-label="打开设置">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="3" />
                 <path
@@ -289,10 +306,10 @@
     </div>
 
     <!-- 搜索引擎管理弹窗 -->
-    <div class="modal-overlay" id="engineModal">
+    <div class="modal-overlay" id="engineModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="engineModalTitle">
         <div class="modal">
             <div class="modal-header">
-                <h3 class="modal-title">管理搜索引擎</h3>
+                <h3 class="modal-title" id="engineModalTitle">管理搜索引擎</h3>
                 <button class="modal-close" id="modalClose" aria-label="关闭">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M18 6 6 18M6 6l12 12"></path>
@@ -353,7 +370,7 @@
     </div>
 
     <!-- 书签管理弹窗 -->
-    <div class="modal-overlay" id="bookmarkModal">
+    <div class="modal-overlay" id="bookmarkModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="bookmarkModalTitle">
         <div class="modal">
             <div class="modal-header">
                 <h3 class="modal-title" id="bookmarkModalTitle">添加书签</h3>
@@ -438,7 +455,7 @@
     </div>
 
     <!-- 分类管理弹窗 -->
-    <div class="modal-overlay" id="categoryModal">
+    <div class="modal-overlay" id="categoryModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="categoryModalTitle">
         <div class="modal modal-sm">
             <div class="modal-header">
                 <h3 class="modal-title" id="categoryModalTitle">添加分类</h3>
@@ -462,7 +479,7 @@
     </div>
 
     <!-- TODO 待办管理弹窗 -->
-    <div class="modal-overlay" id="todoModal">
+    <div class="modal-overlay" id="todoModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="todoModalTitle">
         <div class="modal modal-md">
             <div class="modal-header">
                 <h3 class="modal-title" id="todoModalTitle">编辑待办</h3>
@@ -486,10 +503,10 @@
     </div>
 
     <!-- 设置弹窗 -->
-    <div class="modal-overlay" id="settingsModal">
+    <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="settingsModalTitle">
         <div class="modal modal-xl">
             <div class="modal-header">
-                <h3 class="modal-title">⚙️ 设置</h3>
+                <h3 class="modal-title" id="settingsModalTitle">⚙️ 设置</h3>
                 <button class="modal-close" id="settingsModalClose" aria-label="关闭">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M18 6 6 18M6 6l12 12" />
@@ -701,7 +718,7 @@
                         <div class="icon-library-toolbar">
                             <div class="toolbar-left">
                                 <label class="checkbox-label">
-                                    <input type="checkbox" id="iconSelectAll" onchange="selectAllIcons(this.checked)">
+                                    <input type="checkbox" id="iconSelectAll">
                                     <span>全选</span>
                                 </label>
                                 <span class="icon-count" id="iconLibraryCount">0 个图标</span>
@@ -879,7 +896,7 @@
 
 
     <!-- 回到顶部按钮 -->
-    <button id="backToTop" class="back-to-top" title="回到顶部">
+    <button id="backToTop" class="back-to-top" title="回到顶部" aria-label="回到顶部">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="18 15 12 9 6 15"></polyline>
         </svg>
