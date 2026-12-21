@@ -27,5 +27,6 @@ test('CI workflow gates test, lint, frontend build, and high severity audit', ()
   assert.match(workflow, /git tag "\$next"/);
   assert.match(workflow, /concurrency:\s*[\s\S]*group:\s*release-/);
   assert.match(workflow, /docker\/build-push-action@v5[\s\S]*push:\s*true/);
+  assert.match(workflow, /platforms:\s*linux\/amd64,linux\/arm64/);
   assert.equal(fs.existsSync(legacyDockerWorkflowPath), false, 'Docker publishing must not bypass CI');
 });
