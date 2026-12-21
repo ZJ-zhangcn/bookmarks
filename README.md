@@ -145,7 +145,7 @@ ANTHROPIC_API_KEY=your-key    # claude
 | `gemini` | `gemini-2.5-flash` | `https://generativelanguage.googleapis.com/v1beta` | `GEMINI_MODEL` |
 | `claude` | `claude-opus-4-7` | `https://api.anthropic.com/v1` | `ANTHROPIC_MODEL` |
 
-`AI_BASE_URL` 可统一覆盖 API 地址，`AI_MODEL` 可统一覆盖模型，二者优先级高于上表的 Provider 默认值。也可用 `AI_TIMEOUT_MS` 调整超时（默认 8000ms）。高级 AI 参数、CORS 等开关见 `.env.example`，建议只在明确需要时开启。
+`AI_BASE_URL` 可统一覆盖 API 地址，`AI_MODEL` 可统一覆盖模型，二者优先级高于上表的 Provider 默认值。也可用 `AI_TIMEOUT_MS` 调整单次请求超时（默认 30000ms）；OpenAI 兼容网关会在额外 5 秒的预算内重试短暂的 HTTP 网关错误，但不会对已经超时的生成请求重复发起请求。高级 AI 参数、CORS 等开关见 `.env.example`，建议只在明确需要时开启。
 
 前端在“AI 设置”里可以临时传入自定义 Provider、模型、Key 和 API 地址；服务端默认不允许前端覆盖这些值，需要设置 `AI_CLIENT_OVERRIDES=true` 才放开。地址必须是 HTTPS，内网/本地地址还需 `ALLOW_PRIVATE_NETWORK=true`。
 

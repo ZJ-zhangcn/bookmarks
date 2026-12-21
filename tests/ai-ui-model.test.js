@@ -47,3 +47,13 @@ test('bookmark AI hint shows the configured model instead of the server default'
 
     assert.equal(hint.textContent, 'CLAUDE · gpt-6-luna');
 });
+
+test('AI generate timeout follows the server request budget with a client safety margin', async () => {
+    setupBrowserGlobals();
+    const aiUrl = pathToFileURL(path.resolve(__dirname, '../frontend/modules/ai.js')).href;
+    const ai = await import(`${aiUrl}?generate-timeout-${Date.now()}`);
+
+    assert.equal(ai.resolveAiGenerateTimeoutMs({ requestTimeoutMs: 35000 }), 40000);
+    assert.equal(ai.resolveAiGenerateTimeoutMs({ requestTimeoutMs: 0 }), 60000);
+    assert.equal(ai.resolveAiGenerateTimeoutMs({}), 60000);
+});

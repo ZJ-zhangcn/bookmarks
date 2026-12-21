@@ -6,9 +6,24 @@ const { getAiSystemPrompt, buildAiUserPrompt, buildFallbackSummary, normalizeAiM
 const { parseAiTagsAndSummaryFromText, detectAiUpstreamErrorFromText, normalizeTagsInput, safeJsonParse } = require('../parser');
 const { fetchWithTimeout, createHttpError, formatFetchCause, extractTextFromOpenAiLikeResponse, extractTextFromOpenAiSse, summarizeOpenAiLikeResponseShape } = require('../http');
 const { supportsOpenAiSampling, supportsOpenAiReasoningEffort } = require('../params');
+const { getAiRequestTimeoutMs } = require('../config');
+
+const OPENAI_MAX_ATTEMPTS = 3;
+const OPENAI_RETRY_DELAY_MS = 250;
 
 async function sleep(ms) {
     await new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function isAbortError(error) {
+    return error?.name === 'AbortError'
+        || error?.code === 'ABORT_ERR'
+        || error?.cause?.name === 'AbortError';
+}
+
+function normalizeTimeoutMs(value, fallback) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function getHeaderValue(headers, name) {
@@ -30,11 +45,22 @@ function isTransientOpenAiGatewayError(status, detail) {
         || text.includes('timed out');
 }
 
-async function fetchOpenAiResponseWithRetries(endpoint, requestBody, apiKey, timeoutMs) {
-    const maxAttempts = 3;
+async function fetchOpenAiResponseWithRetries(endpoint, requestBody, apiKey, timeoutMs, requestTimeoutMs) {
+    const attemptTimeoutMs = normalizeTimeoutMs(timeoutMs, 30000);
+    const totalTimeoutMs = normalizeTimeoutMs(
+        requestTimeoutMs,
+        getAiRequestTimeoutMs('openai', attemptTimeoutMs)
+    );
+    const deadline = Date.now() + totalTimeoutMs;
     let lastError = null;
 
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    for (let attempt = 1; attempt <= OPENAI_MAX_ATTEMPTS; attempt += 1) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+            lastError = createHttpError(504, 'OpenAI 网关请求超时');
+            break;
+        }
+
         let response;
         try {
             response = await fetchWithTimeout(endpoint, {
@@ -45,18 +71,19 @@ async function fetchOpenAiResponseWithRetries(endpoint, requestBody, apiKey, tim
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify(requestBody)
-            }, timeoutMs);
+            }, Math.min(attemptTimeoutMs, remainingMs));
         } catch (e) {
-            if (e?.name === 'AbortError') {
-                lastError = createHttpError(504, 'OpenAI 网关请求超时');
-            } else {
-                lastError = createHttpError(502, `无法连接 OpenAI 网关（${endpoint}）：${e?.message || 'network error'}${formatFetchCause(e)}`);
+            if (isAbortError(e)) {
+                const modelHint = requestBody?.model ? `（模型：${requestBody.model}）` : '';
+                lastError = createHttpError(504, `OpenAI 网关请求超时${modelHint}，请检查模型是否可用或调大 AI_TIMEOUT_MS`);
+                break;
             }
-            if (attempt < maxAttempts) {
-                await sleep(250 * attempt);
-                continue;
-            }
-            throw lastError;
+            lastError = createHttpError(502, `无法连接 OpenAI 网关（${endpoint}）：${e?.message || 'network error'}${formatFetchCause(e)}`);
+            if (attempt >= OPENAI_MAX_ATTEMPTS) break;
+            const delayMs = Math.min(OPENAI_RETRY_DELAY_MS * attempt, Math.max(0, deadline - Date.now()));
+            if (delayMs <= 0) break;
+            await sleep(delayMs);
+            continue;
         }
 
         const contentType = getHeaderValue(response.headers, 'content-type');
@@ -69,17 +96,20 @@ async function fetchOpenAiResponseWithRetries(endpoint, requestBody, apiKey, tim
         const message = `OpenAI 网关错误（HTTP ${response.status}）${detail ? `：${detail}` : fallback}`;
         lastError = createHttpError(502, message);
 
-        if (attempt < maxAttempts && isTransientOpenAiGatewayError(response.status, detail || rawText)) {
-            await sleep(250 * attempt);
-            continue;
+        if (attempt < OPENAI_MAX_ATTEMPTS && isTransientOpenAiGatewayError(response.status, detail || rawText)) {
+            const delayMs = Math.min(OPENAI_RETRY_DELAY_MS * attempt, Math.max(0, deadline - Date.now()));
+            if (delayMs > 0) {
+                await sleep(delayMs);
+                continue;
+            }
         }
         throw lastError;
     }
 
-    throw lastError || createHttpError(502, 'OpenAI 网关请求失败');
+    throw lastError || createHttpError(504, 'OpenAI 网关请求超时');
 }
 
-async function openaiGenerateWithConfig({ name, url, description, tagsHint, categories, mode, baseUrl, apiKey, model, timeoutMs, generationParams }) {
+async function openaiGenerateWithConfig({ name, url, description, tagsHint, categories, mode, baseUrl, apiKey, model, timeoutMs, requestTimeoutMs, generationParams }) {
     const userPayload = {
         name: String(name || '').slice(0, 200),
         url: String(url || '').slice(0, 2000),
@@ -117,7 +147,7 @@ async function openaiGenerateWithConfig({ name, url, description, tagsHint, cate
         requestBody.reasoning_effort = params.reasoningEffort;
     }
 
-    const { contentType, rawText, data } = await fetchOpenAiResponseWithRetries(endpoint, requestBody, apiKey, timeoutMs);
+    const { contentType, rawText, data } = await fetchOpenAiResponseWithRetries(endpoint, requestBody, apiKey, timeoutMs, requestTimeoutMs);
 
     const isSse = contentType.includes('text/event-stream') || /^\s*data:\s*\{/.test(rawText);
     const text = data

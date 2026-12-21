@@ -5,6 +5,22 @@
 const { allowClientParams, resolveGenerationParams } = require('./params');
 const { allowAiClientOverride, isPrivateAiBaseUrlAllowed } = require('../env');
 
+const DEFAULT_AI_TIMEOUT_MS = 30000;
+const OPENAI_RETRY_OVERHEAD_MS = 5000;
+
+function getAiTimeoutMs() {
+    const parsed = Number.parseInt(process.env.AI_TIMEOUT_MS || '', 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_AI_TIMEOUT_MS;
+}
+
+function getAiRequestTimeoutMs(provider, timeoutMs = getAiTimeoutMs()) {
+    const parsed = Number(timeoutMs);
+    const perAttemptMs = Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_AI_TIMEOUT_MS;
+    return String(provider || '').toLowerCase() === 'openai'
+        ? perAttemptMs + OPENAI_RETRY_OVERHEAD_MS
+        : perAttemptMs;
+}
+
 function isAiEnabledFlag() {
     return String(process.env.AI_ENABLED).toLowerCase() === 'true';
 }
@@ -74,11 +90,15 @@ function getAiPublicStatus() {
     const provider = getAiProvider();
     const model = getDefaultModelForProvider(provider);
     const baseUrl = getDefaultBaseUrlForProvider(provider);
+    const timeoutMs = getAiTimeoutMs();
+    const requestTimeoutMs = getAiRequestTimeoutMs(provider, timeoutMs);
     return {
         enabled: isAiEnabledFlag(),
         provider,
         model: model || null,
         baseUrl,
+        timeoutMs,
+        requestTimeoutMs,
         allowClientKey: allowClientKey(),
         allowClientBaseUrl: allowClientBaseUrl(),
         allowClientProvider: allowClientProvider(),
@@ -154,12 +174,14 @@ function resolveProvider(body) {
 function resolveRuntimeConfig(body) {
     const provider = resolveProvider(body);
     const requestBody = body || {};
+    const timeoutMs = getAiTimeoutMs();
     const cfg = {
         provider,
         baseUrl: getDefaultBaseUrlForProvider(provider).replace(/\/+$/, ''),
         apiKey: getServerApiKeyForProvider(provider),
         model: getDefaultModelForProvider(provider),
-        timeoutMs: Number.parseInt(process.env.AI_TIMEOUT_MS || '8000', 10),
+        timeoutMs,
+        requestTimeoutMs: getAiRequestTimeoutMs(provider, timeoutMs),
         generationParams: null
     };
 
@@ -204,6 +226,8 @@ module.exports = {
     getAiProvider,
     getDefaultModelForProvider,
     getDefaultBaseUrlForProvider,
+    getAiTimeoutMs,
+    getAiRequestTimeoutMs,
     allowClientKey,
     allowClientBaseUrl,
     allowClientProvider,

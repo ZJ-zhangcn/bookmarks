@@ -5,6 +5,17 @@ import { DOM } from './dom.js';
 import * as state from './state.js';
 import { showToast } from './ux.js';
 
+const DEFAULT_AI_GENERATE_TIMEOUT_MS = 60000;
+const AI_GENERATE_TIMEOUT_MARGIN_MS = 5000;
+
+export function resolveAiGenerateTimeoutMs(aiStatus = state.aiStatus) {
+    const serverBudget = Number(aiStatus?.requestTimeoutMs);
+    if (Number.isFinite(serverBudget) && serverBudget > 0) {
+        return serverBudget + AI_GENERATE_TIMEOUT_MARGIN_MS;
+    }
+    return DEFAULT_AI_GENERATE_TIMEOUT_MS;
+}
+
 export function getAiClientSettings() {
     return {
         apiBaseUrl: localStorage.getItem(state.AI_CLIENT_STORAGE.apiBaseUrl) || '',
@@ -69,6 +80,8 @@ export function updateAiSettingsServerHint() {
 
 export function updateAiUiVisibility() {
     if (!DOM.bookmarkAiActions || !DOM.aiStatusHint) return;
+    DOM.aiStatusHint.classList?.remove?.('ai-hint-error');
+    DOM.aiStatusHint.title = '';
     const enabled = Boolean(state.aiStatus && state.aiStatus.enabled);
     DOM.bookmarkAiActions.style.display = enabled ? '' : 'none';
     if (enabled) {
@@ -88,8 +101,12 @@ export function updateAiUiVisibility() {
 }
 
 export function setAiButtonsDisabled(disabled) {
-    if (DOM.aiGenerateBtn) DOM.aiGenerateBtn.disabled = Boolean(disabled);
-    if (DOM.aiRefineBtn) DOM.aiRefineBtn.disabled = Boolean(disabled);
+    for (const button of [DOM.aiGenerateBtn, DOM.aiRefineBtn]) {
+        if (!button) continue;
+        button.disabled = Boolean(disabled);
+        if (disabled) button.setAttribute?.('aria-busy', 'true');
+        else button.removeAttribute?.('aria-busy');
+    }
 }
 
 export function buildLocalFallbackSummary({ name, url, tags }) {

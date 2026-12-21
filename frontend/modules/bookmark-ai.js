@@ -12,6 +12,13 @@ async function loadAiModule() {
     return import('./ai.js');
 }
 
+function setAiHint(text, { error = false, title = '' } = {}) {
+    if (!DOM.aiStatusHint) return;
+    DOM.aiStatusHint.textContent = text;
+    DOM.aiStatusHint.classList?.toggle?.('ai-hint-error', Boolean(error));
+    DOM.aiStatusHint.title = title;
+}
+
 export function refreshAiUiVisibility() {
     loadAiModule()
         .then(ai => ai.updateAiUiVisibility())
@@ -26,12 +33,12 @@ export async function handleAiGenerate({ mode }) {
 
     const now = Date.now();
     if (state.aiRequestInFlight) {
-        if (DOM.aiStatusHint) DOM.aiStatusHint.textContent = 'AI 正在处理中，请稍候...';
+        setAiHint('AI 正在处理中，请稍候...');
         return;
     }
     if (now - state.aiLastActionAt < state.AI_CLICK_COOLDOWN_MS) {
         const left = Math.ceil((state.AI_CLICK_COOLDOWN_MS - (now - state.aiLastActionAt)) / 1000);
-        if (DOM.aiStatusHint) DOM.aiStatusHint.textContent = `操作太频繁，请 ${left}s 后再试`;
+        setAiHint(`操作太频繁，请 ${left}s 后再试`);
         return;
     }
 
@@ -47,7 +54,9 @@ export async function handleAiGenerate({ mode }) {
     state.setAiRequestInFlight(true);
     state.setAiLastActionAt(now);
     ai.setAiButtonsDisabled(true);
-    if (DOM.aiStatusHint) DOM.aiStatusHint.textContent = mode === 'refine' ? '精炼中...' : '生成中...';
+    setAiHint(mode === 'refine' ? 'AI 精炼中，请稍候...' : 'AI 生成中，请稍候...');
+    let failureMessage = '';
+    let failureTitle = '';
     try {
         const clientCfg = ai.getAiClientSettings();
         const payload = { name, url, description };
@@ -73,8 +82,9 @@ export async function handleAiGenerate({ mode }) {
 
         const data = await apiRequest('/api/ai?action=generate', {
             method: 'POST',
-            json: payload
-        }, { errorPrefix: 'AI 生成失败' });
+            json: payload,
+            timeoutMs: ai.resolveAiGenerateTimeoutMs(state.aiStatus)
+        }, { errorPrefix: 'AI 生成失败', errorTimeoutMs: 8000 });
         const tags = Array.isArray(data.tags) ? data.tags : [];
         const summary = String(data.summary || '').trim();
 
@@ -113,12 +123,22 @@ export async function handleAiGenerate({ mode }) {
         const suggestedNewCategory = String(data.newCategory || '').trim();
         console.log('[AI] category recommendation:', { recommendedCategory, suggestedNewCategory, allCategories: state.categories.map(c => c.name) });
         showCategoryRecommendations(recommendedCategory, suggestedNewCategory);
-    } catch {
-        // apiRequest 已统一提示
+    } catch (error) {
+        const message = String(error?.message || '未知错误').trim() || '未知错误';
+        failureTitle = message;
+        failureMessage = error?.code === 'REQUEST_TIMEOUT'
+            ? '生成超时，请稍后重试'
+            : `生成失败：${message}`;
     } finally {
         state.setAiRequestInFlight(false);
         ai.setAiButtonsDisabled(false);
         ai.updateAiUiVisibility();
+        if (failureMessage) {
+            const inlineMessage = failureMessage.length > 120
+                ? `${failureMessage.slice(0, 117)}...`
+                : failureMessage;
+            setAiHint(inlineMessage, { error: true, title: failureTitle });
+        }
     }
 }
 

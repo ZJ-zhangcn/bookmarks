@@ -17,7 +17,10 @@ export async function apiRequest(path, options = {}, feedback = {}) {
         }
         if (feedback.toast !== false) {
             const prefix = feedback.errorPrefix || '操作失败';
-            showToast(`${prefix}：${error.message}`, 'error', { timeoutMs: 4800 });
+            const errorTimeoutMs = Number.isFinite(feedback.errorTimeoutMs) && feedback.errorTimeoutMs > 0
+                ? feedback.errorTimeoutMs
+                : 4800;
+            showToast(`${prefix}：${error.message}`, 'error', { timeoutMs: errorTimeoutMs });
         }
         throw error;
     }

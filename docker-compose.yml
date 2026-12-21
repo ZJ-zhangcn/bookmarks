@@ -56,7 +56,7 @@ services:
       # - AI_PROVIDER=openai            # openai / gemini / claude
       # - AI_MODEL=gpt-4o-mini
       # - AI_BASE_URL=https://api.openai.com/v1
-      # - AI_TIMEOUT_MS=8000
+      # - AI_TIMEOUT_MS=30000
       #
       # Key（只配你用的 Provider）
       # - OPENAI_API_KEY=...

@@ -13,7 +13,8 @@ function loadAiConfigWithEnv(env = {}) {
         'AI_ALLOW_CLIENT_BASE_URL',
         'AI_ALLOW_CLIENT_PROVIDER',
         'AI_ALLOW_CLIENT_PARAMS',
-        'AI_ALLOW_PRIVATE_BASE_URL'
+        'AI_ALLOW_PRIVATE_BASE_URL',
+        'AI_TIMEOUT_MS'
     ]) {
         if (!(key in env)) delete process.env[key];
     }
@@ -68,6 +69,54 @@ test('AI_CLIENT_OVERRIDES=false can disable legacy granular override flags', () 
         assert.equal(status.allowClientBaseUrl, false);
         assert.equal(status.allowClientProvider, false);
         assert.equal(status.allowClientParams, false);
+    } finally {
+        restore();
+    }
+});
+
+test('AI public status exposes per-attempt and total request timeout budgets', () => {
+    const { config, restore } = loadAiConfigWithEnv({
+        AI_PROVIDER: 'openai',
+        AI_TIMEOUT_MS: '30000'
+    });
+
+    try {
+        const status = config.getAiPublicStatus();
+
+        assert.equal(status.timeoutMs, 30000);
+        assert.equal(status.requestTimeoutMs, 35000);
+    } finally {
+        restore();
+    }
+});
+
+test('invalid AI_TIMEOUT_MS falls back to the 30 second default', () => {
+    const { config, restore } = loadAiConfigWithEnv({
+        AI_PROVIDER: 'openai',
+        AI_TIMEOUT_MS: 'not-a-number'
+    });
+
+    try {
+        const status = config.getAiPublicStatus();
+
+        assert.equal(status.timeoutMs, 30000);
+        assert.equal(status.requestTimeoutMs, 35000);
+    } finally {
+        restore();
+    }
+});
+
+test('non-OpenAI providers use a single request timeout budget', () => {
+    const { config, restore } = loadAiConfigWithEnv({
+        AI_PROVIDER: 'gemini',
+        AI_TIMEOUT_MS: '12000'
+    });
+
+    try {
+        const status = config.getAiPublicStatus();
+
+        assert.equal(status.timeoutMs, 12000);
+        assert.equal(status.requestTimeoutMs, 12000);
     } finally {
         restore();
     }

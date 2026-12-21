@@ -54,3 +54,38 @@ test('openai provider retries transient 408/503 auth gateway failures and return
     assert.equal(result.summary, '稳定生成描述');
     assert.equal(result.model, 'gpt-5.5-fast');
 });
+
+test('openai provider does not retry a timed-out generation request', async () => {
+    let calls = 0;
+    global.fetch = (_endpoint, options) => {
+        calls += 1;
+        return new Promise((_resolve, reject) => {
+            options.signal.addEventListener('abort', () => {
+                const error = new Error('aborted');
+                error.name = 'AbortError';
+                reject(error);
+            }, { once: true });
+        });
+    };
+
+    await assert.rejects(
+        () => openaiGenerateWithConfig({
+            name: 'Slow Example',
+            url: 'https://example.com',
+            description: '',
+            tagsHint: '',
+            categories: [],
+            mode: 'default',
+            baseUrl: 'https://newapi.example/v1',
+            apiKey: 'test-key',
+            model: 'gpt-6-luna',
+            timeoutMs: 15,
+            requestTimeoutMs: 15,
+            generationParams: { maxTokens: 120, temperature: 0 }
+        }),
+        error => error.statusCode === 504
+            && /OpenAI 网关请求超时/.test(error.message)
+            && /gpt-6-luna/.test(error.message)
+    );
+    assert.equal(calls, 1);
+});

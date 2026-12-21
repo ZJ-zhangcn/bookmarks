@@ -353,6 +353,10 @@
     font-size: 0.8rem;
 }
 
+.ai-hint.ai-hint-error {
+    color: #f87171;
+}
+
 .category-recommendations {
     display: flex;
     align-items: flex-start;
