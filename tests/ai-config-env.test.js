@@ -13,8 +13,17 @@ function loadAiConfigWithEnv(env = {}) {
         'AI_ALLOW_CLIENT_BASE_URL',
         'AI_ALLOW_CLIENT_PROVIDER',
         'AI_ALLOW_CLIENT_PARAMS',
+        'AI_ALLOW_CLIENT_TIMEOUT',
         'AI_ALLOW_PRIVATE_BASE_URL',
-        'AI_TIMEOUT_MS'
+        'AI_TIMEOUT_MS',
+        'AI_ENABLED',
+        'AI_PROVIDER',
+        'AI_MODEL',
+        'AI_BASE_URL',
+        'OPENAI_API_KEY',
+        'GEMINI_API_KEY',
+        'GOOGLE_API_KEY',
+        'ANTHROPIC_API_KEY'
     ]) {
         if (!(key in env)) delete process.env[key];
     }
@@ -33,6 +42,7 @@ test('AI_CLIENT_OVERRIDES=true enables all client override permissions', () => {
         assert.equal(status.allowClientBaseUrl, true);
         assert.equal(status.allowClientProvider, true);
         assert.equal(status.allowClientParams, true);
+        assert.equal(status.allowClientTimeout, true);
     } finally {
         restore();
     }
@@ -48,6 +58,7 @@ test('legacy AI_ALLOW_CLIENT_KEY still enables only client key override', () => 
         assert.equal(status.allowClientBaseUrl, false);
         assert.equal(status.allowClientProvider, false);
         assert.equal(status.allowClientParams, false);
+        assert.equal(status.allowClientTimeout, false);
     } finally {
         restore();
     }
@@ -59,7 +70,8 @@ test('AI_CLIENT_OVERRIDES=false can disable legacy granular override flags', () 
         AI_ALLOW_CLIENT_KEY: 'true',
         AI_ALLOW_CLIENT_BASE_URL: 'true',
         AI_ALLOW_CLIENT_PROVIDER: 'true',
-        AI_ALLOW_CLIENT_PARAMS: 'true'
+        AI_ALLOW_CLIENT_PARAMS: 'true',
+        AI_ALLOW_CLIENT_TIMEOUT: 'true'
     });
 
     try {
@@ -69,6 +81,7 @@ test('AI_CLIENT_OVERRIDES=false can disable legacy granular override flags', () 
         assert.equal(status.allowClientBaseUrl, false);
         assert.equal(status.allowClientProvider, false);
         assert.equal(status.allowClientParams, false);
+        assert.equal(status.allowClientTimeout, false);
     } finally {
         restore();
     }
@@ -127,6 +140,88 @@ test('ALLOW_PRIVATE_NETWORK=true allows private AI base URLs without legacy AI f
 
     try {
         assert.equal(config.normalizeBaseUrl('http://127.0.0.1:11434/v1'), 'http://127.0.0.1:11434/v1');
+    } finally {
+        restore();
+    }
+});
+
+test('AI_ALLOW_CLIENT_TIMEOUT=true allows only timeout override and exposes safe bounds', () => {
+    const { config, restore } = loadAiConfigWithEnv({
+        AI_ENABLED: 'true',
+        AI_PROVIDER: 'openai',
+        OPENAI_API_KEY: 'test-key',
+        AI_ALLOW_CLIENT_TIMEOUT: 'true'
+    });
+
+    try {
+        const status = config.getAiPublicStatus();
+
+        assert.equal(status.allowClientTimeout, true);
+        assert.equal(status.allowClientKey, false);
+        assert.equal(status.allowClientBaseUrl, false);
+        assert.equal(status.allowClientProvider, false);
+        assert.equal(status.minTimeoutMs, 1000);
+        assert.equal(status.maxTimeoutMs, 300000);
+
+        const cfg = config.resolveRuntimeConfig({ timeoutMs: 45000 });
+        assert.equal(cfg.timeoutMs, 45000);
+        assert.equal(cfg.requestTimeoutMs, 50000);
+    } finally {
+        restore();
+    }
+});
+
+test('timeout override is rejected unless the server allows it', () => {
+    const { config, restore } = loadAiConfigWithEnv({
+        AI_ENABLED: 'true',
+        AI_PROVIDER: 'openai',
+        OPENAI_API_KEY: 'test-key'
+    });
+
+    try {
+        assert.equal(config.getAiPublicStatus().allowClientTimeout, false);
+        assert.throws(
+            () => config.resolveRuntimeConfig({ timeoutMs: 45000 }),
+            /未允许从前端覆盖 AI 超时/
+        );
+    } finally {
+        restore();
+    }
+});
+
+test('timeout override is clamped to safe bounds and rejects invalid values', () => {
+    const { config, restore } = loadAiConfigWithEnv({
+        AI_ENABLED: 'true',
+        AI_PROVIDER: 'openai',
+        OPENAI_API_KEY: 'test-key',
+        AI_ALLOW_CLIENT_TIMEOUT: 'true'
+    });
+
+    try {
+        assert.equal(config.resolveRuntimeConfig({ timeoutMs: 10 }).timeoutMs, 1000);
+        assert.equal(config.resolveRuntimeConfig({ timeoutMs: 10 }).requestTimeoutMs, 6000);
+        assert.equal(config.resolveRuntimeConfig({ timeoutMs: 999999 }).timeoutMs, 300000);
+        assert.equal(config.resolveRuntimeConfig({ timeoutMs: 999999 }).requestTimeoutMs, 305000);
+        assert.throws(() => config.resolveRuntimeConfig({ timeoutMs: 'abc' }), /必须是大于 0 的毫秒数/);
+        assert.throws(() => config.resolveRuntimeConfig({ timeoutMs: 0 }), /必须是大于 0 的毫秒数/);
+        assert.throws(() => config.resolveRuntimeConfig({ timeoutMs: -5 }), /必须是大于 0 的毫秒数/);
+    } finally {
+        restore();
+    }
+});
+
+test('non-OpenAI providers use the client timeout as the total request budget', () => {
+    const { config, restore } = loadAiConfigWithEnv({
+        AI_ENABLED: 'true',
+        AI_PROVIDER: 'gemini',
+        GEMINI_API_KEY: 'test-key',
+        AI_ALLOW_CLIENT_TIMEOUT: 'true'
+    });
+
+    try {
+        const cfg = config.resolveRuntimeConfig({ timeoutMs: 45000 });
+        assert.equal(cfg.timeoutMs, 45000);
+        assert.equal(cfg.requestTimeoutMs, 45000);
     } finally {
         restore();
     }

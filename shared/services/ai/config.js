@@ -6,11 +6,19 @@ const { allowClientParams, resolveGenerationParams } = require('./params');
 const { allowAiClientOverride, isPrivateAiBaseUrlAllowed } = require('../env');
 
 const DEFAULT_AI_TIMEOUT_MS = 30000;
+const MIN_AI_TIMEOUT_MS = 1000;
+const MAX_AI_TIMEOUT_MS = 300000;
 const OPENAI_RETRY_OVERHEAD_MS = 5000;
 
+function parseAiTimeoutMs(value) {
+    if (value === undefined || value === null || value === '') return null;
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed <= 0) return null;
+    return Math.min(MAX_AI_TIMEOUT_MS, Math.max(MIN_AI_TIMEOUT_MS, Math.round(parsed)));
+}
+
 function getAiTimeoutMs() {
-    const parsed = Number.parseInt(process.env.AI_TIMEOUT_MS || '', 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_AI_TIMEOUT_MS;
+    return parseAiTimeoutMs(process.env.AI_TIMEOUT_MS) || DEFAULT_AI_TIMEOUT_MS;
 }
 
 function getAiRequestTimeoutMs(provider, timeoutMs = getAiTimeoutMs()) {
@@ -74,6 +82,10 @@ function allowClientProvider() {
     return allowAiClientOverride('provider');
 }
 
+function allowClientTimeout() {
+    return allowAiClientOverride('timeout');
+}
+
 function allowPrivateBaseUrl() {
     return isPrivateAiBaseUrlAllowed();
 }
@@ -99,10 +111,13 @@ function getAiPublicStatus() {
         baseUrl,
         timeoutMs,
         requestTimeoutMs,
+        minTimeoutMs: MIN_AI_TIMEOUT_MS,
+        maxTimeoutMs: MAX_AI_TIMEOUT_MS,
         allowClientKey: allowClientKey(),
         allowClientBaseUrl: allowClientBaseUrl(),
         allowClientProvider: allowClientProvider(),
         allowClientParams: allowClientParams(),
+        allowClientTimeout: allowClientTimeout(),
         allowPrivateBaseUrl: allowPrivateBaseUrl(),
         hasServerKey: hasServerKey(),
         supportedProviders: ['openai', 'gemini', 'claude']
@@ -174,7 +189,18 @@ function resolveProvider(body) {
 function resolveRuntimeConfig(body) {
     const provider = resolveProvider(body);
     const requestBody = body || {};
-    const timeoutMs = getAiTimeoutMs();
+    let timeoutMs = getAiTimeoutMs();
+    const timeoutOverrideRaw = requestBody.timeoutMs;
+    if (timeoutOverrideRaw !== undefined && timeoutOverrideRaw !== null && String(timeoutOverrideRaw).trim() !== '') {
+        if (!allowClientTimeout()) {
+            throw new Error('服务器未允许从前端覆盖 AI 超时（可设置 AI_ALLOW_CLIENT_TIMEOUT=true 或 AI_CLIENT_OVERRIDES=true 放开）');
+        }
+        const parsedTimeoutMs = parseAiTimeoutMs(timeoutOverrideRaw);
+        if (parsedTimeoutMs === null) {
+            throw new Error('AI 超时时间必须是大于 0 的毫秒数');
+        }
+        timeoutMs = parsedTimeoutMs;
+    }
     const cfg = {
         provider,
         baseUrl: getDefaultBaseUrlForProvider(provider).replace(/\/+$/, ''),
@@ -228,10 +254,14 @@ module.exports = {
     getDefaultBaseUrlForProvider,
     getAiTimeoutMs,
     getAiRequestTimeoutMs,
+    parseAiTimeoutMs,
+    MIN_AI_TIMEOUT_MS,
+    MAX_AI_TIMEOUT_MS,
     allowClientKey,
     allowClientBaseUrl,
     allowClientProvider,
     allowClientParams,
+    allowClientTimeout,
     allowPrivateBaseUrl,
     hasServerKey,
     getAiPublicStatus,

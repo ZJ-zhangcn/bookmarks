@@ -49,7 +49,8 @@ function allowAiClientOverride(kind) {
         key: 'AI_ALLOW_CLIENT_KEY',
         baseUrl: 'AI_ALLOW_CLIENT_BASE_URL',
         provider: 'AI_ALLOW_CLIENT_PROVIDER',
-        params: 'AI_ALLOW_CLIENT_PARAMS'
+        params: 'AI_ALLOW_CLIENT_PARAMS',
+        timeout: 'AI_ALLOW_CLIENT_TIMEOUT'
     };
     return isTruthy(process.env[legacyByKind[kind]]);
 }

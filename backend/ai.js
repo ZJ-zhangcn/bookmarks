@@ -3,6 +3,7 @@
  *
  * 统一入口：/api/ai?action=...
  * - GET  /api/ai?action=status
+ * - GET|POST /api/ai?action=models  （获取提供商模型列表，POST 可携带客户端覆盖配置）
  * - GET  /api/ai?action=bookmark&id=...
  * - POST /api/ai?action=bookmark   （保存标签/摘要）
  * - POST /api/ai?action=generate   （AI 生成标签/摘要，可选持久化）
@@ -12,6 +13,7 @@ const aiService = require('../shared/services/ai');
 
 const AI_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const AI_RATE_LIMIT_MAX = 10;
+const AI_MODELS_RATE_LIMIT_MAX = 30;
 const AI_GENERATE_BODY_MAX_CHARS = 12000;
 const aiRateLimitBuckets = new Map();
 
@@ -20,16 +22,17 @@ function getClientIp(req) {
     return forwarded || req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
-function enforceAiRateLimit(req) {
+function enforceAiRateLimit(req, scope = 'generate', max = AI_RATE_LIMIT_MAX) {
     const now = Date.now();
     const ip = getClientIp(req);
-    const bucket = aiRateLimitBuckets.get(ip) || { count: 0, resetAt: now + AI_RATE_LIMIT_WINDOW_MS };
+    const bucketKey = `${scope}:${ip}`;
+    const bucket = aiRateLimitBuckets.get(bucketKey) || { count: 0, resetAt: now + AI_RATE_LIMIT_WINDOW_MS };
     if (bucket.resetAt <= now) {
         bucket.count = 0;
         bucket.resetAt = now + AI_RATE_LIMIT_WINDOW_MS;
     }
     bucket.count += 1;
-    aiRateLimitBuckets.set(ip, bucket);
+    aiRateLimitBuckets.set(bucketKey, bucket);
 
     if (aiRateLimitBuckets.size > 1000) {
         for (const [key, value] of aiRateLimitBuckets.entries()) {
@@ -37,7 +40,7 @@ function enforceAiRateLimit(req) {
         }
     }
 
-    if (bucket.count > AI_RATE_LIMIT_MAX) {
+    if (bucket.count > max) {
         const err = new Error('AI 请求过于频繁，请稍后再试');
         err.statusCode = 429;
         err.retryAfter = Math.ceil((bucket.resetAt - now) / 1000);
@@ -63,6 +66,13 @@ function registerAiRoutes(app, db, options = {}) {
         try {
             if (req.method === 'GET' && action === 'status') {
                 return res.json({ success: true, data: aiService.getAiPublicStatus() });
+            }
+
+            if ((req.method === 'GET' || req.method === 'POST') && action === 'models') {
+                enforceAiRateLimit(req, 'models', AI_MODELS_RATE_LIMIT_MAX);
+                if (req.method === 'POST') enforceAiRequestSize(req.body);
+                const data = await aiService.listAiModels(req.method === 'POST' ? (req.body || {}) : {});
+                return res.json({ success: true, data });
             }
 
             if (req.method === 'GET' && action === 'bookmark') {

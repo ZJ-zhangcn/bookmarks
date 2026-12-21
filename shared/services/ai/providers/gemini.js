@@ -68,6 +68,40 @@ async function geminiGenerateWithConfig({ name, url, description, tagsHint, cate
     return { tags, summary, category, newCategory, provider: 'gemini', model };
 }
 
+async function geminiListModels({ baseUrl, apiKey, timeoutMs }) {
+    const base = String(baseUrl || '').replace(/\/+$/, '');
+    const endpoint = `${base}/models`;
+    let response;
+    try {
+        response = await fetchWithTimeout(endpoint, {
+            method: 'GET',
+            headers: {
+                'Accept': 'application/json',
+                'x-goog-api-key': apiKey
+            }
+        }, timeoutMs);
+    } catch (e) {
+        if (e?.name === 'AbortError') throw createHttpError(504, 'Gemini 模型列表请求超时');
+        throw createHttpError(502, `无法连接 Gemini 网关（${endpoint}）：${e?.message || 'network error'}${formatFetchCause(e)}`);
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const detail = data?.error?.message || '';
+        throw createHttpError(502, `Gemini 网关错误（HTTP ${response.status}）${detail ? `：${detail}` : ''}`);
+    }
+
+    const list = Array.isArray(data?.models) ? data.models : [];
+    return list
+        .filter(item => !Array.isArray(item?.supportedGenerationMethods) || item.supportedGenerationMethods.includes('generateContent'))
+        .map(item => {
+            const id = String(item?.name || item?.id || '').replace(/^models\//, '').trim();
+            if (!id) return null;
+            return { id, label: String(item?.displayName || id).trim() || id };
+        }).filter(Boolean);
+}
+
 module.exports = {
-    geminiGenerateWithConfig
+    geminiGenerateWithConfig,
+    geminiListModels
 };

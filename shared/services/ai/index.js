@@ -3,6 +3,7 @@
  *
  * 统一入口，供 Express 使用
  * - getAiPublicStatus() - 获取 AI 状态
+ * - listAiModels(body) - 获取提供商可用模型列表
  * - getBookmarkAi(db, id) - 获取书签 AI 数据
  * - saveBookmarkAi(db, { bookmarkId, tags, summary }) - 保存书签 AI 数据
  * - generateAi(db, body) - AI 生成标签/摘要
@@ -15,6 +16,7 @@ const { createHttpError } = require('./http');
 const { openaiGenerateWithConfig } = require('./providers/openai');
 const { geminiGenerateWithConfig } = require('./providers/gemini');
 const { claudeGenerateWithConfig } = require('./providers/claude');
+const { listAiModels } = require('./models');
 
 async function getBookmarkAi(db, id) {
     await ensureAiTables(db);
@@ -75,6 +77,7 @@ async function generateAi(db, body) {
 
 module.exports = {
     getAiPublicStatus,
+    listAiModels,
     getBookmarkAi,
     saveBookmarkAi,
     generateAi,

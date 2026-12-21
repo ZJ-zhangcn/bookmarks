@@ -78,12 +78,17 @@ export async function handleAiGenerate({ mode }) {
         const apiKey = String(clientCfg.apiKey || '').trim();
         if (apiKey && state.aiStatus.allowClientKey) payload.apiKey = apiKey;
 
+        const clientTimeoutMs = Number(clientCfg.timeoutMs);
+        if (Number.isFinite(clientTimeoutMs) && clientTimeoutMs > 0 && state.aiStatus.allowClientTimeout) {
+            payload.timeoutMs = Math.round(clientTimeoutMs);
+        }
+
         payload.categories = state.categories.map(c => c.name);
 
         const data = await apiRequest('/api/ai?action=generate', {
             method: 'POST',
             json: payload,
-            timeoutMs: ai.resolveAiGenerateTimeoutMs(state.aiStatus)
+            timeoutMs: ai.resolveAiGenerateTimeoutMs(state.aiStatus, clientCfg)
         }, { errorPrefix: 'AI 生成失败', errorTimeoutMs: 8000 });
         const tags = Array.isArray(data.tags) ? data.tags : [];
         const summary = String(data.summary || '').trim();
@@ -127,7 +132,7 @@ export async function handleAiGenerate({ mode }) {
         const message = String(error?.message || '未知错误').trim() || '未知错误';
         failureTitle = message;
         failureMessage = error?.code === 'REQUEST_TIMEOUT'
-            ? '生成超时，请稍后重试'
+            ? '生成超时，可在 AI 设置中调大超时时间后重试'
             : `生成失败：${message}`;
     } finally {
         state.setAiRequestInFlight(false);

@@ -856,12 +856,20 @@
 	                                    <option value="gemini">gemini</option>
 	                                    <option value="claude">claude</option>
 	                                </select>
-	                                <small class="setting-hint">仅在服务器允许前端覆盖 AI 配置时生效（AI_CLIENT_OVERRIDES=true）</small>
+	                                <small class="setting-hint">仅在服务器允许前端覆盖 AI 配置时生效（AI_CLIENT_OVERRIDES=true 或对应的 AI_ALLOW_CLIENT_* 开关）</small>
 	                            </div>
 	                            <div class="form-group">
 	                                <label for="aiModel">Model</label>
-	                                <input type="text" id="aiModel" placeholder="gpt-4o-mini" autocomplete="off" data-form-type="other">
-	                                <small class="setting-hint">留空则使用服务器默认值</small>
+	                                <div class="ai-model-row">
+	                                    <select id="aiModel" class="setting-select"></select>
+	                                    <button type="button" class="btn btn-secondary" id="aiRefreshModelsBtn">刷新模型列表</button>
+	                                </div>
+	                                <small class="setting-hint" id="aiModelHint">留空则使用服务器默认模型；打开本页时会从提供商获取可用模型列表</small>
+	                            </div>
+	                            <div class="form-group">
+	                                <label for="aiTimeoutMs">超时时间（秒）</label>
+	                                <input type="number" id="aiTimeoutMs" min="1" max="300" step="1" placeholder="默认 30" autocomplete="off" data-form-type="other">
+	                                <small class="setting-hint" id="aiTimeoutHint">留空则使用服务器默认值；需服务器允许前端覆盖超时（AI_ALLOW_CLIENT_TIMEOUT=true 或 AI_CLIENT_OVERRIDES=true）</small>
 	                            </div>
 	                            <div class="form-group">
 	                                <label for="aiApiKey">API Key</label>

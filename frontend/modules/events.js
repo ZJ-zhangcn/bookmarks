@@ -82,6 +82,7 @@ const importBrowserBookmarks = event => withSettings('importBrowserBookmarks', e
 const setTheme = theme => withSettings('setTheme', theme);
 const saveAiClientSettingsFromUi = () => withAi('saveAiClientSettingsFromUi');
 const clearAiClientSettings = () => withAi('clearAiClientSettings');
+const refreshAiModelOptions = (options = {}) => withAi('refreshAiModelOptions', options);
 
 function initCategoryQuickSwitcher() {
     updateCategoryFabLabel();
@@ -226,6 +227,13 @@ export function bindAllEvents() {
 
     if (DOM.aiSaveSettingsBtn) DOM.aiSaveSettingsBtn.addEventListener('click', saveAiClientSettingsFromUi);
     if (DOM.aiClearSettingsBtn) DOM.aiClearSettingsBtn.addEventListener('click', clearAiClientSettings);
+    if (DOM.aiRefreshModelsBtn) DOM.aiRefreshModelsBtn.addEventListener('click', () => refreshAiModelOptions());
+    if (DOM.aiProvider) {
+        DOM.aiProvider.addEventListener('change', () => {
+            withAi('updateAiSettingsServerHint');
+            refreshAiModelOptions({ silent: true });
+        });
+    }
 
     DOM.settingsTabs.forEach(tab => {
         tab.addEventListener('click', () => {
@@ -240,6 +248,9 @@ export function bindAllEvents() {
                 bindIconLibraryManageEvents();
             } else if (activePanel === 'about') {
                 withSettings('loadReleaseInfo');
+            } else if (activePanel === 'ai') {
+                withAi('updateAiSettingsServerHint');
+                refreshAiModelOptions({ silent: true });
             }
         });
     });

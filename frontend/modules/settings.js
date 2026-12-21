@@ -39,6 +39,18 @@ export function openSettingsModal() {
     bindOffsiteBackupEvents();
     DOM.settingsModal.classList.add('open');
     pushModal('settingsModal', { element: DOM.settingsModal, close: closeSettingsModal });
+    refreshAiPanelIfActive();
+}
+
+function refreshAiPanelIfActive() {
+    const activeTab = document.querySelector('.settings-tab.active');
+    if (activeTab?.dataset?.tab !== 'ai') return;
+    import('./ai.js')
+        .then(ai => {
+            ai.updateAiSettingsServerHint();
+            return ai.refreshAiModelOptions({ silent: true });
+        })
+        .catch(() => {});
 }
 
 export async function loadOffsiteStatus() {

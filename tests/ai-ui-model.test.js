@@ -57,3 +57,60 @@ test('AI generate timeout follows the server request budget with a client safety
     assert.equal(ai.resolveAiGenerateTimeoutMs({ requestTimeoutMs: 0 }), 60000);
     assert.equal(ai.resolveAiGenerateTimeoutMs({}), 60000);
 });
+
+test('AI generate timeout uses the browser-configured timeout when the server allows it', async () => {
+    setupBrowserGlobals();
+    const aiUrl = pathToFileURL(path.resolve(__dirname, '../frontend/modules/ai.js')).href;
+    const ai = await import(`${aiUrl}?client-timeout-${Date.now()}`);
+
+    assert.equal(
+        ai.resolveAiGenerateTimeoutMs(
+            { provider: 'openai', allowClientTimeout: true, requestTimeoutMs: 35000 },
+            { timeoutMs: 45000 }
+        ),
+        55000
+    );
+    assert.equal(
+        ai.resolveAiGenerateTimeoutMs(
+            { provider: 'gemini', allowClientTimeout: true, requestTimeoutMs: 30000 },
+            { timeoutMs: 45000 }
+        ),
+        50000
+    );
+    assert.equal(
+        ai.resolveAiGenerateTimeoutMs(
+            { provider: 'openai', allowClientProvider: true, allowClientTimeout: true, requestTimeoutMs: 35000 },
+            { timeoutMs: 45000, provider: 'gemini' }
+        ),
+        50000
+    );
+    assert.equal(
+        ai.resolveAiGenerateTimeoutMs(
+            { provider: 'openai', allowClientTimeout: false, requestTimeoutMs: 35000 },
+            { timeoutMs: 45000 }
+        ),
+        40000
+    );
+    assert.equal(
+        ai.resolveAiGenerateTimeoutMs(
+            { provider: 'openai', allowClientTimeout: true, requestTimeoutMs: 35000 },
+            { timeoutMs: 0 }
+        ),
+        40000
+    );
+});
+
+test('AI client settings read and clamp the browser timeout', async () => {
+    const aiUrl = pathToFileURL(path.resolve(__dirname, '../frontend/modules/ai.js')).href;
+
+    setupBrowserGlobals({ aiTimeoutMs: '45000', aiModel: 'gpt-6-luna' });
+    const ai = await import(`${aiUrl}?client-timeout-read-${Date.now()}`);
+    assert.equal(ai.getAiClientSettings().timeoutMs, 45000);
+    assert.equal(ai.getAiClientSettings().model, 'gpt-6-luna');
+
+    setupBrowserGlobals({ aiTimeoutMs: '99999999' });
+    assert.equal(ai.getAiClientSettings().timeoutMs, 300000);
+
+    setupBrowserGlobals({ aiTimeoutMs: 'not-a-number' });
+    assert.equal(ai.getAiClientSettings().timeoutMs, 0);
+});

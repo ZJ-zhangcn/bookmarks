@@ -75,7 +75,7 @@ async function fetchOpenAiResponseWithRetries(endpoint, requestBody, apiKey, tim
         } catch (e) {
             if (isAbortError(e)) {
                 const modelHint = requestBody?.model ? `（模型：${requestBody.model}）` : '';
-                lastError = createHttpError(504, `OpenAI 网关请求超时${modelHint}，请检查模型是否可用或调大 AI_TIMEOUT_MS`);
+                lastError = createHttpError(504, `OpenAI 网关请求超时${modelHint}，请检查模型是否可用或调大超时时间（AI_TIMEOUT_MS 或前端 AI 设置）`);
                 break;
             }
             lastError = createHttpError(502, `无法连接 OpenAI 网关（${endpoint}）：${e?.message || 'network error'}${formatFetchCause(e)}`);
@@ -179,6 +179,44 @@ async function openaiGenerateWithConfig({ name, url, description, tagsHint, cate
     return { tags, summary, category, newCategory, provider: 'openai', model };
 }
 
+async function openaiListModels({ baseUrl, apiKey, timeoutMs }) {
+    const endpoint = `${String(baseUrl || '').replace(/\/+$/, '')}/models`;
+    let response;
+    try {
+        response = await fetchWithTimeout(endpoint, {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${apiKey}`,
+                'Accept': 'application/json'
+            }
+        }, timeoutMs);
+    } catch (e) {
+        if (isAbortError(e)) throw createHttpError(504, 'OpenAI 模型列表请求超时');
+        throw createHttpError(502, `无法连接 OpenAI 网关（${endpoint}）：${e?.message || 'network error'}${formatFetchCause(e)}`);
+    }
+
+    const rawText = await response.text().catch(() => '');
+    const data = safeJsonParse(rawText);
+    if (!response.ok) {
+        const detail = data?.error?.message || (!data && rawText ? `：${String(rawText).trim().slice(0, 200)}` : '');
+        throw createHttpError(502, `OpenAI 网关错误（HTTP ${response.status}）${detail || ''}`);
+    }
+
+    const list = Array.isArray(data?.data) ? data.data
+        : Array.isArray(data?.models) ? data.models
+            : Array.isArray(data) ? data : [];
+    return list.map(item => {
+        if (typeof item === 'string') {
+            const id = item.trim();
+            return id ? { id, label: id } : null;
+        }
+        const id = String(item?.id || item?.name || '').trim();
+        if (!id) return null;
+        return { id, label: String(item?.display_name || item?.displayName || id).trim() || id };
+    }).filter(Boolean);
+}
+
 module.exports = {
-    openaiGenerateWithConfig
+    openaiGenerateWithConfig,
+    openaiListModels
 };

@@ -97,3 +97,93 @@ test('AI generate restores buttons and keeps the backend failure visible', async
         global.fetch = originalFetch;
     }
 });
+
+test('AI generate sends the browser-configured timeout only when the server allows it', async () => {
+    const storage = new Map([
+        ['aiProvider', 'openai'],
+        ['aiModel', 'gpt-6-luna'],
+        ['aiTimeoutMs', '45000']
+    ]);
+    global.window = { location: { origin: 'https://bookmarks.example', protocol: 'https:' } };
+    global.document = {
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => []
+    };
+    global.localStorage = {
+        getItem: key => storage.get(key) || '',
+        setItem: (key, value) => storage.set(key, String(value)),
+        removeItem: key => storage.delete(key)
+    };
+
+    const dom = await import(pathToFileURL(path.resolve(__dirname, '../frontend/modules/dom.js')).href);
+    const state = await import(pathToFileURL(path.resolve(__dirname, '../frontend/modules/state.js')).href);
+    const hint = { textContent: '', title: '', classList: createClassList() };
+    const generateBtn = { disabled: false, setAttribute() {}, removeAttribute() {} };
+    const refineBtn = { disabled: false, setAttribute() {}, removeAttribute() {} };
+    Object.assign(dom.DOM, {
+        bookmarkInputName: { value: 'WorkBuddy2API' },
+        bookmarkInputUrl: { value: 'https://example.com/panel/' },
+        bookmarkInputDesc: { value: '' },
+        bookmarkInputTags: { value: '' },
+        bookmarkInputCategory: { value: 'cat-1' },
+        aiGenerateBtn: generateBtn,
+        aiRefineBtn: refineBtn,
+        aiStatusHint: hint,
+        bookmarkAiActions: { style: {} },
+        categoryRecommendations: null,
+        categoryRecChips: null
+    });
+    state.setCategories([{ id: 'cat-1', name: '工作' }]);
+    state.setAiStatus({
+        enabled: true,
+        provider: 'openai',
+        model: 'gpt-6-luna',
+        allowClientProvider: true,
+        allowClientTimeout: true,
+        requestTimeoutMs: 35000
+    });
+    state.setAiRequestInFlight(false);
+    state.setAiLastActionAt(0);
+
+    const originalFetch = global.fetch;
+    const capturedBodies = [];
+    global.fetch = async (_url, options) => {
+        capturedBodies.push(JSON.parse(options.body));
+        return {
+            ok: true,
+            status: 200,
+            headers: new Map([['content-type', 'application/json']]),
+            async text() {
+                return JSON.stringify({ success: true, data: { tags: ['API', '控制台'], summary: '接口管理控制台。', category: '', newCategory: '' } });
+            }
+        };
+    };
+
+    try {
+        const bookmarkAiUrl = pathToFileURL(path.resolve(__dirname, '../frontend/modules/bookmark-ai.js')).href;
+        const bookmarkAi = await import(`${bookmarkAiUrl}?generate-timeout-payload-${Date.now()}`);
+
+        state.setAiLastActionAt(0);
+        await bookmarkAi.handleAiGenerate({ mode: 'default' });
+        assert.equal(capturedBodies.length, 1);
+        assert.equal(capturedBodies[0].model, 'gpt-6-luna');
+        assert.equal(capturedBodies[0].timeoutMs, 45000);
+        assert.equal(dom.DOM.bookmarkInputDesc.value, '接口管理控制台。');
+
+        state.setAiStatus({
+            enabled: true,
+            provider: 'openai',
+            model: 'gpt-6-luna',
+            allowClientProvider: true,
+            allowClientTimeout: false,
+            requestTimeoutMs: 35000
+        });
+        state.setAiLastActionAt(0);
+        await bookmarkAi.handleAiGenerate({ mode: 'default' });
+        assert.equal(capturedBodies.length, 2);
+        assert.equal(Object.prototype.hasOwnProperty.call(capturedBodies[1], 'timeoutMs'), false);
+    } finally {
+        global.fetch = originalFetch;
+    }
+});

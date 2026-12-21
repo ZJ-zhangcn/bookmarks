@@ -32,7 +32,8 @@ export const AI_CLIENT_STORAGE = {
     apiBaseUrl: 'aiApiBaseUrl',
     apiKey: 'aiApiKey',
     model: 'aiModel',
-    provider: 'aiProvider'
+    provider: 'aiProvider',
+    timeoutMs: 'aiTimeoutMs'
 };
 
 // 图标缓存

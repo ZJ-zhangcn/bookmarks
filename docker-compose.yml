@@ -57,6 +57,7 @@ services:
       # - AI_MODEL=gpt-4o-mini
       # - AI_BASE_URL=https://api.openai.com/v1
       # - AI_TIMEOUT_MS=30000
+      # - AI_MAX_TOKENS=1024
       #
       # Key（只配你用的 Provider）
       # - OPENAI_API_KEY=...
@@ -66,6 +67,7 @@ services:
       #
       # 若要在网页里临时切换（自用可选，不建议对外站点开启）
       # - AI_CLIENT_OVERRIDES=true
+      # - AI_ALLOW_CLIENT_TIMEOUT=true
 
 volumes:
   bookmark-data:

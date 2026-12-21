@@ -145,9 +145,9 @@ ANTHROPIC_API_KEY=your-key    # claude
 | `gemini` | `gemini-2.5-flash` | `https://generativelanguage.googleapis.com/v1beta` | `GEMINI_MODEL` |
 | `claude` | `claude-opus-4-7` | `https://api.anthropic.com/v1` | `ANTHROPIC_MODEL` |
 
-`AI_BASE_URL` 可统一覆盖 API 地址，`AI_MODEL` 可统一覆盖模型，二者优先级高于上表的 Provider 默认值。也可用 `AI_TIMEOUT_MS` 调整单次请求超时（默认 30000ms）；OpenAI 兼容网关会在额外 5 秒的预算内重试短暂的 HTTP 网关错误，但不会对已经超时的生成请求重复发起请求。高级 AI 参数、CORS 等开关见 `.env.example`，建议只在明确需要时开启。
+`AI_BASE_URL` 可统一覆盖 API 地址，`AI_MODEL` 可统一覆盖模型，二者优先级高于上表的 Provider 默认值。也可用 `AI_TIMEOUT_MS` 调整单次请求超时（默认 30000ms），用 `AI_MAX_TOKENS` 调整输出上限（推理模型如 `gpt-6-luna` 建议设为 1024，避免推理 token 占用导致摘要截断）；OpenAI 兼容网关会在额外 5 秒的预算内重试短暂的 HTTP 网关错误，但不会对已经超时的生成请求重复发起请求。高级 AI 参数、CORS 等开关见 `.env.example`，建议只在明确需要时开启。
 
-前端在“AI 设置”里可以临时传入自定义 Provider、模型、Key 和 API 地址；服务端默认不允许前端覆盖这些值，需要设置 `AI_CLIENT_OVERRIDES=true` 才放开。地址必须是 HTTPS，内网/本地地址还需 `ALLOW_PRIVATE_NETWORK=true`。
+前端在“AI 设置”里可以临时传入自定义 Provider、模型、Key、API 地址和超时时间：模型改为从当前 Provider 的模型列表接口（OpenAI 兼容 `/models`、Gemini `models`、Claude `/models`）实时获取的下拉选项，可点击“刷新模型列表”重新拉取；超时以秒为单位配置（1000–300000ms），保存到当前浏览器并随生成请求下发给后端，前端请求超时会自动按后端预算加 5 秒安全余量。服务端默认不允许前端覆盖这些值，需要设置 `AI_CLIENT_OVERRIDES=true` 才全部放开，或只开启对应的细粒度开关（`AI_ALLOW_CLIENT_KEY`、`AI_ALLOW_CLIENT_BASE_URL`、`AI_ALLOW_CLIENT_PROVIDER`、`AI_ALLOW_CLIENT_PARAMS`、`AI_ALLOW_CLIENT_TIMEOUT`）。地址必须是 HTTPS，内网/本地地址还需 `ALLOW_PRIVATE_NETWORK=true`。
 
 ### 推荐组合
 
@@ -157,7 +157,7 @@ ANTHROPIC_API_KEY=your-key    # claude
 - WebDAV 同步 NAS：在 WebDAV 配置正确的基础上，增加 `ALLOW_PRIVATE_NETWORK=true`。
 - 数据库固定使用 SQLite，数据文件和自动备份都保存在 Docker 数据卷中。
 
-旧版变量仍兼容，包括 `ALLOW_ANONYMOUS_WRITE`、`DISABLE_ADMIN_AUTH`、`ALLOW_PRIVATE_FETCH`、`AI_ALLOW_CLIENT_KEY`、`AI_ALLOW_CLIENT_BASE_URL`、`AI_ALLOW_CLIENT_PROVIDER`、`AI_ALLOW_CLIENT_PARAMS` 和 `AI_ALLOW_PRIVATE_BASE_URL`。新部署建议优先使用上表里的合并变量。
+旧版变量仍兼容，包括 `ALLOW_ANONYMOUS_WRITE`、`DISABLE_ADMIN_AUTH`、`ALLOW_PRIVATE_FETCH`、`AI_ALLOW_CLIENT_KEY`、`AI_ALLOW_CLIENT_BASE_URL`、`AI_ALLOW_CLIENT_PROVIDER`、`AI_ALLOW_CLIENT_PARAMS`、`AI_ALLOW_CLIENT_TIMEOUT` 和 `AI_ALLOW_PRIVATE_BASE_URL`。新部署建议优先使用上表里的合并变量。
 
 ## 数据备份与同步
 

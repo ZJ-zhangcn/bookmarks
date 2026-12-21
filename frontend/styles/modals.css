@@ -848,6 +848,27 @@
     line-height: 1.35;
 }
 
+.ai-model-row {
+    display: flex;
+    gap: var(--spacing-sm);
+    align-items: center;
+}
+
+.ai-model-row select {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+}
+
+.ai-model-row .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.setting-hint.ai-hint-error {
+    color: #f87171;
+}
+
 .setting-select {
     min-width: 150px;
     max-width: 200px;

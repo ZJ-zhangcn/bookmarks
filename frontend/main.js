@@ -47,6 +47,7 @@ async function initializeApp() {
 
             ai.updateAiUiVisibility();
             ai.updateAiSettingsServerHint();
+            ai.renderAiModelOptions([], ai.getAiClientSettings().model);
         } catch (e) {
             console.error('延迟加载失败:', e);
         }
